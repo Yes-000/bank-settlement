@@ -14,7 +14,9 @@ public final class Dtos {
     public record CollectTransactionRequest(@NotBlank String transactionKey, @NotNull Long accountId,
                                             @NotNull TransactionType type, @Min(1) long amount,
                                             @NotNull LocalDate businessDate, String transferId,
-                                            @NotBlank String actor) {}
+                                            @NotBlank String actor,
+                                            @Size(max = 100) String counterpartyName,
+                                            @Size(max = 200) String memo) {}
     public record TransactionResponse(Long id, String transactionKey, Long accountId, TransactionType type,
                                       long amount, long signedAmount, LocalDate businessDate,
                                       LocalDate requestedBusinessDate, String transferId,
@@ -86,13 +88,15 @@ public final class Dtos {
     public record HistoryItemResponse(Long transactionId, TransactionType type, long amount,
                                       long signedAmount, TransactionChannel channel,
                                       TransactionStatus status, Long balanceAfter,
-                                      String counterpartyAccountNumber, String transferId,
+                                      String counterpartyAccountNumber, String counterpartyName,
+                                      String memo, String transferId,
                                       LocalDate businessDate, Instant createdAt) {
         static HistoryItemResponse from(Transaction t) {
             return new HistoryItemResponse(t.getId(), t.getType(), t.getAmount(), t.signedAmount(),
                     t.getChannel(), t.getStatus(), t.getBalanceAfter(),
                     t.getCounterpartyAccount() == null ? null
                             : t.getCounterpartyAccount().getAccountNumber(),
+                    t.getCounterpartyName(), t.getMemo(),
                     t.getTransferId(), t.getBusinessDate(), t.getCreatedAt());
         }
     }

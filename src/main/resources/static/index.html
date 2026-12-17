@@ -3,153 +3,177 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#15181d" media="(prefers-color-scheme: dark)">
 <title>내 계좌 · 은행 정산 데모</title>
 <style>
   :root{
+    color-scheme:light;
     --blue:#0064FF; --blue-dark:#0052D6; --blue-soft:#E8F2FF;
     --ink:#191F28; --gray:#4E5968; --gray-2:#8B95A1; --line:#E5E8EB;
-    --bg:#F2F4F6; --card:#FFFFFF; --red:#F04452; --green:#00A870;
-    --radius:20px;
+    --bg:#EEF0F3; --surface:#FFFFFF; --surface-2:#F2F4F6; --surface-3:#F8F9FA;
+    --red:#F04452; --red-bg:#FFF0F1; --red-text:#D92D20;
+    --green:#00A870; --green-bg:#E6F7F0; --warn-bg:#FFF1E5; --warn:#E8590C;
+    --shadow:0 24px 64px rgba(25,31,40,.16),0 2px 8px rgba(25,31,40,.08);
+    --tab-bg:rgba(255,255,255,.92);
   }
-  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  @media (prefers-color-scheme:dark){
+    :root{
+      color-scheme:dark;
+      --blue:#3182F6; --blue-dark:#1B64DA; --blue-soft:#16283F;
+      --ink:#F2F4F6; --gray:#B0B8C1; --gray-2:#8B95A1; --line:#2B3138;
+      --bg:#0B0D10; --surface:#15181D; --surface-2:#20242B; --surface-3:#1B1F26;
+      --red-bg:#331B20; --red-text:#FF8A94; --green-bg:#123128; --warn-bg:#332416;
+      --shadow:0 24px 64px rgba(0,0,0,.55),0 2px 8px rgba(0,0,0,.4);
+      --tab-bg:rgba(21,24,29,.92);
+    }
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0}
-  body{
-    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Malgun Gothic",sans-serif;
-    background:var(--bg); color:var(--ink);
-    font-feature-settings:"tnum";
-  }
-  .stage{min-height:100dvh; display:flex; align-items:stretch; justify-content:center; gap:64px}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Malgun Gothic",sans-serif;
+    background:var(--bg);color:var(--ink);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+  button,input{font:inherit}
+  button{transition:transform .12s ease,background-color .15s ease,border-color .15s ease,opacity .15s ease}
+  button:active{transform:scale(.985)}
+  button:focus-visible,input:focus-visible{outline:3px solid color-mix(in srgb,var(--blue) 35%,transparent);outline-offset:2px}
+  .stage{min-height:100dvh;display:flex;align-items:stretch;justify-content:center;gap:72px}
   .intro{display:none}
   @media (min-width:1024px){
-    .stage{align-items:center; padding:40px 24px}
-    .intro{display:block; max-width:420px}
-    .intro .kicker{color:var(--blue); font-weight:700; font-size:15px; margin:0 0 12px}
-    .intro h1{font-size:40px; line-height:1.25; letter-spacing:-.02em; margin:0 0 16px}
-    .intro p{color:var(--gray); font-size:16px; line-height:1.65; margin:0 0 14px}
-    .intro ul{margin:20px 0 0; padding:0; list-style:none}
-    .intro li{padding:12px 0; border-top:1px solid var(--line); font-size:15px; color:var(--gray)}
+    .stage{align-items:center;padding:40px 24px}
+    .intro{display:block;max-width:420px}
+    .intro .kicker{color:var(--blue);font-weight:700;font-size:15px;margin:0 0 12px}
+    .intro h1{font-size:42px;line-height:1.22;letter-spacing:-.035em;margin:0 0 18px}
+    .intro p{color:var(--gray);font-size:16px;line-height:1.65;margin:0 0 14px}
+    .intro ul{margin:22px 0 0;padding:0;list-style:none}
+    .intro li{padding:13px 0;border-top:1px solid var(--line);font-size:15px;color:var(--gray);line-height:1.55}
     .intro li b{color:var(--ink)}
-    .phone{border-radius:36px; box-shadow:0 24px 64px rgba(25,31,40,.16), 0 2px 8px rgba(25,31,40,.08);
-      height:min(844px, calc(100dvh - 80px)); overflow:hidden}
+    .phone{border-radius:38px;box-shadow:var(--shadow);height:min(844px,calc(100dvh - 80px));overflow:hidden}
   }
-  .phone{
-    width:100%; max-width:430px; background:#fff; position:relative;
-    display:flex; flex-direction:column; min-height:100dvh;
-  }
-  @media (min-width:1024px){ .phone{min-height:0} }
-  .scroll{flex:1; overflow-y:auto; padding:20px 20px 28px; scrollbar-width:none}
+  .phone{width:100%;max-width:430px;background:var(--surface);position:relative;display:flex;flex-direction:column;min-height:100dvh}
+  @media (min-width:1024px){.phone{min-height:0}}
+  .scroll{flex:1;overflow-y:auto;padding:22px 22px 34px;scrollbar-width:none;overscroll-behavior:contain}
   .scroll::-webkit-scrollbar{display:none}
-  .view{display:none; animation:fade .18s ease}
-  .view.active{display:block}
-  @keyframes fade{from{opacity:0; transform:translateY(4px)} to{opacity:1; transform:none}}
+  .view{display:none}
+  .view.active{display:block;animation:view-in .22s ease both}
+  @keyframes view-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 
-  .topbar{display:flex; align-items:center; justify-content:space-between; margin-bottom:8px}
-  .brand{font-size:17px; font-weight:800; letter-spacing:-.01em}
+  .topbar{display:flex;align-items:center;justify-content:space-between;margin:2px 0 18px}
+  .brand{font-size:18px;font-weight:800;letter-spacing:-.025em}
   .brand .dot{color:var(--blue)}
-  .badge{background:var(--blue-soft); color:var(--blue); font-size:12px; font-weight:700;
-    border-radius:999px; padding:4px 10px}
-  .back{background:none;border:0;font-size:22px;line-height:1;padding:6px 8px 6px 0;cursor:pointer;color:var(--ink)}
-  .screen-title{font-size:22px; font-weight:800; letter-spacing:-.02em; margin:4px 0 4px}
-  .screen-sub{color:var(--gray); font-size:14px; margin:0 0 20px; line-height:1.55}
+  .badge{background:var(--surface-2);color:var(--gray);font-size:12px;font-weight:700;border-radius:999px;padding:5px 10px}
+  .back{background:none;border:0;width:40px;height:40px;margin:0 0 8px -10px;border-radius:50%;font-size:28px;line-height:1;cursor:pointer;color:var(--ink)}
+  .back:active{background:var(--surface-2)}
+  .screen-title{font-size:25px;font-weight:800;letter-spacing:-.035em;line-height:1.3;margin:2px 0 7px}
+  .screen-sub{color:var(--gray);font-size:15px;margin:0 0 24px;line-height:1.6}
 
-  .account-card{background:linear-gradient(150deg,#0B6BFF 0%,#0052D6 100%); color:#fff;
-    border-radius:24px; padding:24px 22px 20px; margin-top:12px}
-  .account-card .label{font-size:13px; opacity:.85; font-weight:600}
-  .account-card .number{font-size:13px; opacity:.7; margin-top:2px}
-  .balance{font-size:34px; font-weight:800; letter-spacing:-.02em; margin:14px 0 4px}
-  .balance small{font-size:20px; font-weight:700}
-  .limit-line{font-size:13px; opacity:.9; margin-top:10px}
-  .limit-bar{height:6px; border-radius:99px; background:rgba(255,255,255,.28); margin-top:8px; overflow:hidden}
-  .limit-bar i{display:block; height:100%; background:#fff; border-radius:99px; transition:width .4s ease}
-  .cta{width:100%; border:0; border-radius:16px; padding:17px; font-size:16px; font-weight:700;
-    background:var(--blue); color:#fff; cursor:pointer; margin-top:14px}
+  /* 홈: 흰 배경 + 검정 잔액, 파랑은 행동에만 */
+  .account{padding:10px 2px 4px}
+  .account .label{font-size:15px;color:var(--gray);font-weight:600}
+  .balance{font-size:38px;line-height:1.15;font-weight:800;letter-spacing:-.045em;margin:7px 0 5px;color:var(--ink)}
+  .balance small{font-size:22px;font-weight:700;letter-spacing:-.02em}
+  .account .number{font-size:13px;color:var(--gray-2);font-variant-numeric:tabular-nums}
+  .limit-card{display:flex;align-items:center;gap:14px;background:var(--surface-3);border:1px solid var(--line);
+    border-radius:18px;padding:15px 16px;margin-top:20px}
+  .limit-card .copy{flex:1;min-width:0}
+  .limit-card .limit-title{font-size:13px;color:var(--gray);font-weight:600}
+  .limit-line{font-size:15px;font-weight:700;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .limit-bar{width:76px;height:6px;border-radius:99px;background:var(--line);overflow:hidden;flex:none}
+  .limit-bar i{display:block;height:100%;background:var(--blue);border-radius:99px;transition:width .45s ease}
+  .home-actions{display:grid;grid-template-columns:1.35fr 1fr;gap:10px;margin-top:12px}
+  .cta{width:100%;border:0;border-radius:16px;padding:16px;font-size:16px;font-weight:700;background:var(--blue);color:#fff;cursor:pointer;margin-top:14px}
   .cta:active{background:var(--blue-dark)}
-  .cta:disabled{background:#C9D4E3; cursor:default}
-  .cta.ghost{background:var(--bg); color:var(--ink)}
+  .cta:disabled{background:var(--line);color:var(--gray-2);cursor:default;transform:none}
+  .cta.ghost{background:var(--surface-2);color:var(--ink)}
   .cta.ghost:active{background:var(--line)}
+  .home-actions .cta{margin-top:0}
 
-  .section-head{display:flex; align-items:center; justify-content:space-between; margin:28px 0 6px}
-  .section-head h2{font-size:17px; font-weight:800; margin:0; letter-spacing:-.01em}
-  .section-head .hint{font-size:12px; color:var(--gray-2)}
-  .tx{display:flex; align-items:center; gap:12px; padding:14px 0; border-bottom:1px solid #F2F4F6}
+  .section-head{display:flex;align-items:baseline;justify-content:space-between;margin:34px 0 4px}
+  .section-head h2{font-size:18px;font-weight:800;margin:0;letter-spacing:-.025em}
+  .section-head .hint{font-size:12px;color:var(--gray-2)}
+  .tx{display:flex;align-items:center;gap:13px;padding:15px 0;border-bottom:1px solid var(--surface-2)}
   .tx:last-child{border-bottom:0}
-  .tx .icon{width:40px;height:40px;border-radius:14px;background:var(--bg);flex:none;
-    display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:800;color:var(--gray)}
-  .tx .icon.in{background:var(--blue-soft); color:var(--blue)}
-  .tx .main{flex:1; min-width:0}
-  .tx .name{font-size:15px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
-  .tx .meta{font-size:12px; color:var(--gray-2); margin-top:2px}
-  .tx .amount{font-size:15px; font-weight:700; text-align:right}
+  .avatar{width:44px;height:44px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;
+    font-weight:800;font-size:16px;letter-spacing:-.02em}
+  .tx .main{flex:1;min-width:0}
+  .tx .name{font-size:15px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tx .meta{font-size:12px;color:var(--gray-2);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tx .amount{font-size:15px;font-weight:750;text-align:right;letter-spacing:-.02em}
   .tx .amount.in{color:var(--blue)}
-  .tx .after{font-size:12px; color:var(--gray-2); text-align:right; margin-top:2px}
-  .more{width:100%; background:none; border:0; padding:14px; font-size:14px; font-weight:600;
-    color:var(--gray); cursor:pointer}
-  .empty{text-align:center; padding:36px 12px; color:var(--gray); font-size:15px; line-height:1.6}
+  .tx .after{font-size:12px;color:var(--gray-2);text-align:right;margin-top:3px}
+  .more{width:100%;background:var(--surface-3);border:0;border-radius:14px;padding:14px;font-size:14px;font-weight:650;color:var(--gray);cursor:pointer;margin-top:8px}
+  .more:active{background:var(--surface-2)}
+  .empty{text-align:center;padding:42px 12px;color:var(--gray);font-size:15px;line-height:1.65}
 
-  .card{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:18px}
-  .card + .card{margin-top:12px}
-  .settle-card{margin-top:28px; background:#F8FAFF; border:1px solid #DCE9FF; border-radius:var(--radius); padding:18px}
-  .settle-card h2{font-size:16px; margin:0 0 4px; font-weight:800}
-  .settle-card p{font-size:13px; color:var(--gray); line-height:1.6; margin:0}
-  .status-pill{display:inline-block; font-size:12px; font-weight:700; border-radius:999px; padding:3px 9px;
-    background:#E6F7F0; color:var(--green)}
-  .status-pill.warn{background:#FFF1E5; color:#E8590C}
-  .kv{display:flex; justify-content:space-between; gap:16px; padding:11px 0; border-bottom:1px solid #F2F4F6; font-size:14px}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:6px 18px}
+  .card+.card{margin-top:12px}
+  .settle-card{margin-top:18px;background:var(--surface-3);border:1px solid var(--line);border-radius:20px;padding:18px}
+  .settle-card h2{font-size:16px;margin:0 0 7px;font-weight:800;letter-spacing:-.02em}
+  .settle-card p{font-size:13px;color:var(--gray);line-height:1.65;margin:0}
+  .status-pill{display:inline-block;font-size:12px;font-weight:750;border-radius:999px;padding:4px 9px;background:var(--green-bg);color:var(--green);vertical-align:1px}
+  .status-pill.warn{background:var(--warn-bg);color:var(--warn)}
+  .kv{display:flex;justify-content:space-between;gap:18px;padding:13px 0;border-bottom:1px solid var(--surface-2);font-size:14px}
   .kv:last-child{border-bottom:0}
   .kv .k{color:var(--gray)}
-  .kv .v{font-weight:700; text-align:right}
+  .kv .v{font-weight:700;text-align:right;word-break:break-all}
 
-  .recipient{display:flex; align-items:center; gap:12px; width:100%; text-align:left; background:#fff;
-    border:1.5px solid var(--line); border-radius:16px; padding:14px 16px; cursor:pointer; margin-bottom:10px}
-  .recipient.selected{border-color:var(--blue); background:#F8FAFF}
-  .avatar{width:42px;height:42px;border-radius:50%;background:var(--blue-soft);color:var(--blue);
-    display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px;flex:none}
-  .recipient .name{font-size:16px; font-weight:700}
-  .recipient .num{font-size:13px; color:var(--gray-2); margin-top:1px}
-  .recipient .check{margin-left:auto; color:var(--blue); font-weight:800; visibility:hidden}
-  .recipient.selected .check{visibility:visible}
+  .recipient{display:flex;align-items:center;gap:13px;width:100%;text-align:left;background:var(--surface);
+    border:1.5px solid var(--line);border-radius:18px;padding:14px 16px;cursor:pointer;margin-bottom:10px;color:var(--ink)}
+  .recipient.selected{border-color:var(--blue);background:var(--blue-soft)}
+  .recipient .name{font-size:16px;font-weight:750}
+  .recipient .num{font-size:13px;color:var(--gray-2);margin-top:2px}
+  .recipient .check{margin-left:auto;width:24px;height:24px;border-radius:50%;background:var(--blue);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;opacity:0;transform:scale(.7);transition:.16s ease}
+  .recipient.selected .check{opacity:1;transform:none}
 
-  .amount-wrap{margin:26px 0 6px}
-  .amount-label{font-size:14px; color:var(--gray); font-weight:600; margin-bottom:8px}
-  .amount-input{display:flex; align-items:baseline; gap:4px; border-bottom:2px solid var(--ink); padding-bottom:8px}
-  .amount-input input{border:0; outline:0; font-size:32px; font-weight:800; width:100%; letter-spacing:-.02em;
-    color:var(--ink); background:transparent; padding:0}
-  .amount-input input::placeholder{color:#C9D4E3}
-  .amount-input .won{font-size:20px; font-weight:700}
-  .chips{display:flex; gap:8px; margin-top:14px; flex-wrap:wrap}
-  .chip{border:0; background:var(--bg); color:var(--gray); font-size:13px; font-weight:600;
-    border-radius:999px; padding:9px 14px; cursor:pointer}
-  .chip:active{background:var(--line)}
-  .memo{width:100%; border:0; background:var(--bg); border-radius:14px; padding:15px 16px;
-    font-size:15px; margin-top:20px; outline:none; color:var(--ink)}
+  .amount-wrap{margin:30px 0 6px}
+  .amount-label{font-size:14px;color:var(--gray);font-weight:650;margin-bottom:9px}
+  .amount-input{display:flex;align-items:baseline;gap:5px;border-bottom:2px solid var(--ink);padding-bottom:9px}
+  .amount-input input{border:0;outline:0;font-size:34px;font-weight:800;width:100%;letter-spacing:-.04em;color:var(--ink);background:transparent;padding:0;font-variant-numeric:tabular-nums}
+  .amount-input input::placeholder{color:var(--line)}
+  .amount-input .won{font-size:20px;font-weight:750}
+  .chips{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+  .chip{border:0;background:var(--surface-2);color:var(--gray);font-size:13px;font-weight:650;border-radius:999px;padding:9px 14px;cursor:pointer}
+  .chip:active{background:var(--line);color:var(--ink)}
+  .memo{width:100%;border:0;background:var(--surface-2);border-radius:15px;padding:15px 16px;font-size:15px;margin-top:22px;outline:none;color:var(--ink)}
   .memo::placeholder{color:var(--gray-2)}
-  .error{display:none; background:#FFF0F1; color:#D92D20; border-radius:14px; padding:14px 16px;
-    font-size:14px; font-weight:600; line-height:1.55; margin-top:16px}
-  .error.show{display:block}
-  .error .detail{display:block; font-weight:500; font-size:12px; color:#B42318; margin-top:3px}
+  .error{display:none;background:var(--red-bg);color:var(--red-text);border-radius:15px;padding:14px 16px;font-size:14px;font-weight:700;line-height:1.55;margin-top:16px}
+  .error.show{display:block;animation:view-in .2s ease both}
+  .error .detail{display:block;font-weight:500;font-size:12px;margin-top:3px;opacity:.85}
 
-  .confirm-amount{font-size:30px; font-weight:800; letter-spacing:-.02em; margin:18px 0 22px; line-height:1.35}
+  .confirm-hero{display:flex;flex-direction:column;align-items:flex-start;gap:18px;margin:18px 0 26px}
+  .confirm-hero .avatar{width:56px;height:56px;font-size:21px}
+  .confirm-amount{font-size:29px;font-weight:800;letter-spacing:-.04em;line-height:1.38;margin:0}
   .confirm-amount .blue{color:var(--blue)}
-  .done-mark{width:64px;height:64px;border-radius:50%;background:var(--blue);color:#fff;
-    display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:800;margin:36px auto 18px}
-  .done-title{text-align:center; font-size:22px; font-weight:800; letter-spacing:-.02em; margin:0 0 6px}
-  .done-sub{text-align:center; color:var(--gray); font-size:14px; margin:0 0 24px; line-height:1.6}
-  .proof{display:none; background:#F8FAFF; border:1px solid #DCE9FF; border-radius:var(--radius);
-    padding:18px; margin-top:14px}
-  .proof.show{display:block}
-  .proof h3{margin:0 0 6px; font-size:15px; font-weight:800}
-  .proof p{margin:0; font-size:13px; color:var(--gray); line-height:1.65}
-  .proof .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12px; word-break:break-all}
+  .done-mark{width:68px;height:68px;border-radius:50%;background:var(--blue);color:#fff;display:flex;align-items:center;justify-content:center;margin:42px auto 20px;animation:done-pop .38s cubic-bezier(.2,1.4,.4,1) both}
+  .done-mark svg{width:34px;height:34px}
+  .done-mark path{stroke-dasharray:30;stroke-dashoffset:30;animation:check-draw .35s .12s ease forwards}
+  @keyframes done-pop{from{opacity:0;transform:scale(.72)}to{opacity:1;transform:none}}
+  @keyframes check-draw{to{stroke-dashoffset:0}}
+  .done-title{text-align:center;font-size:23px;font-weight:800;letter-spacing:-.035em;margin:0 0 7px}
+  .done-sub{text-align:center;color:var(--gray);font-size:14px;margin:0 auto 26px;line-height:1.65;max-width:310px}
+  .proof{display:none;background:var(--blue-soft);border:1px solid color-mix(in srgb,var(--blue) 22%,transparent);border-radius:20px;padding:18px;margin-top:14px}
+  .proof.show{display:block;animation:view-in .22s ease both}
+  .proof h3{margin:0 0 6px;font-size:15px;font-weight:800}
+  .proof p{margin:0;font-size:13px;color:var(--gray);line-height:1.65}
+  .proof .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;word-break:break-all}
 
-  .tabbar{display:flex; border-top:1px solid var(--line); background:#fff; padding:8px 12px calc(8px + env(safe-area-inset-bottom))}
-  .tabbar button{flex:1; background:none; border:0; padding:8px 0 4px; font-size:12px; font-weight:600;
-    color:var(--gray-2); cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:3px}
-  .tabbar button .glyph{font-size:19px; line-height:1}
+  .settle-hero{background:var(--surface-3);border:1px solid var(--line);border-radius:22px;padding:20px;margin-bottom:14px}
+  .settle-hero .eyebrow{font-size:13px;color:var(--gray);font-weight:650}
+  .settle-hero .headline{font-size:24px;font-weight:800;letter-spacing:-.035em;line-height:1.35;margin:7px 0 8px}
+  .settle-hero p{font-size:13px;color:var(--gray);line-height:1.65;margin:0}
+
+  .tabbar{display:flex;border-top:1px solid var(--line);background:var(--tab-bg);backdrop-filter:blur(16px);
+    padding:7px 18px calc(7px + env(safe-area-inset-bottom))}
+  .tabbar button{flex:1;background:none;border:0;padding:7px 0 3px;font-size:12px;font-weight:650;color:var(--gray-2);
+    cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;border-radius:14px}
+  .tabbar button svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
   .tabbar button.active{color:var(--ink)}
-  .toast{position:absolute; left:50%; bottom:96px; transform:translate(-50%,12px); background:var(--ink);
-    color:#fff; font-size:13px; font-weight:600; border-radius:999px; padding:11px 18px; opacity:0;
-    pointer-events:none; transition:.25s ease; white-space:nowrap; max-width:92%}
-  .toast.show{opacity:1; transform:translate(-50%,0)}
+  .tabbar button.active svg{stroke:var(--blue)}
+  .toast{position:absolute;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translate(-50%,12px);
+    background:var(--ink);color:var(--surface);font-size:13px;font-weight:650;border-radius:999px;padding:11px 18px;opacity:0;
+    pointer-events:none;transition:.25s ease;white-space:nowrap;max-width:92%;z-index:5}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
 </style>
 </head>
 <body>
@@ -181,18 +205,26 @@
           <button class="cta" id="seed-btn">데모 계좌 만들기</button>
         </div>
         <div id="home-main" hidden>
-          <div class="account-card">
+          <div class="account">
             <div class="label" id="my-owner">내 계좌</div>
-            <div class="number" id="my-number">-</div>
             <div class="balance" id="my-balance">- <small>원</small></div>
-            <div class="limit-line" id="limit-line">오늘 보낼 수 있는 금액을 불러오는 중이에요</div>
-            <div class="limit-bar"><i id="limit-fill" style="width:0%"></i></div>
+            <div class="number" id="my-number">-</div>
           </div>
-          <button class="cta" id="go-send">보내기</button>
+          <div class="limit-card">
+            <div class="copy">
+              <div class="limit-title">오늘 보낼 수 있는 금액</div>
+              <div class="limit-line" id="limit-line">불러오는 중이에요</div>
+            </div>
+            <div class="limit-bar" aria-hidden="true"><i id="limit-fill" style="width:0%"></i></div>
+          </div>
+          <div class="home-actions">
+            <button class="cta" id="go-send">보내기</button>
+            <button class="cta ghost" id="go-settle">정산 보기</button>
+          </div>
 
           <div class="section-head">
             <h2>최근 거래</h2>
-            <span class="hint">커서 페이지네이션</span>
+            <span class="hint">실제 원장 기준</span>
           </div>
           <div id="history"></div>
           <button class="more" id="history-more" hidden>거래내역 더보기</button>
@@ -231,7 +263,10 @@
       <!-- 확인 -->
       <section class="view" id="view-confirm">
         <button class="back" data-go="send" aria-label="뒤로">‹</button>
-        <div class="confirm-amount" id="confirm-text"></div>
+        <div class="confirm-hero">
+          <span class="avatar" id="confirm-avatar">?</span>
+          <div class="confirm-amount" id="confirm-text"></div>
+        </div>
         <div class="card">
           <div class="kv"><span class="k">받는 사람</span><span class="v" id="confirm-to">-</span></div>
           <div class="kv"><span class="k">받는 계좌</span><span class="v" id="confirm-number">-</span></div>
@@ -245,7 +280,7 @@
 
       <!-- 완료 -->
       <section class="view" id="view-done">
-        <div class="done-mark">✓</div>
+        <div class="done-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M5 12.5l4.2 4.2L19 7" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
         <h1 class="done-title" id="done-title">보냈어요</h1>
         <p class="done-sub" id="done-sub"></p>
         <div class="card">
@@ -267,8 +302,11 @@
           <span class="brand">정산<span class="dot">.</span></span>
           <span class="badge">서버 설계</span>
         </div>
-        <p class="screen-sub">실시간 이체로 움직인 돈을 밤 배치가 검증해요.
-          실시간 반영분은 정산에서 다시 반영되지 않습니다.</p>
+        <div class="settle-hero">
+          <div class="eyebrow">밤 정산 배치</div>
+          <div class="headline">움직인 돈을<br>다시 검증해요</div>
+          <p>실시간 반영분은 정산에서 다시 반영되지 않습니다. 대사는 원거래를 다시 합산해 독립적으로 확인해요.</p>
+        </div>
         <div id="settle-body"><div class="empty">불러오는 중이에요.</div></div>
         <button class="cta ghost" id="settle-refresh">새로고침</button>
       </section>
@@ -276,9 +314,9 @@
     </div>
 
     <nav class="tabbar">
-      <button data-tab="home" class="active"><span class="glyph">⌂</span>홈</button>
-      <button data-tab="send"><span class="glyph">↗</span>보내기</button>
-      <button data-tab="settle"><span class="glyph">▦</span>정산</button>
+      <button data-tab="home" class="active"><svg viewBox="0 0 24 24"><path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 10v9h11v-9"/></svg>홈</button>
+      <button data-tab="send"><svg viewBox="0 0 24 24"><path d="M5 19 19 5"/><path d="M9 5h10v10"/></svg>보내기</button>
+      <button data-tab="settle"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 10h16M10 10v10"/></svg>정산</button>
     </nav>
     <div class="toast" id="toast"></div>
   </main>
@@ -350,7 +388,7 @@ async function loadHome() {
   $("#my-owner").textContent = me.ownerName + "님의 계좌";
   $("#my-number").textContent = me.accountNumber;
   $("#my-balance").innerHTML = Number(me.balance).toLocaleString("ko-KR") + " <small>원</small>";
-  $("#limit-line").textContent = "오늘 " + won(limit.remainingToday) + " 더 보낼 수 있어요";
+  $("#limit-line").textContent = won(limit.remainingToday) + " 남았어요";
   $("#limit-fill").style.width = Math.min(100, limit.usedToday / limit.dailyLimit * 100) + "%";
 
   state.cursor = null;
@@ -359,24 +397,46 @@ async function loadHome() {
   loadSettleSummary();
 }
 
+const AVATAR_COLORS = [
+  ["#E8F2FF", "#0064FF"], ["#E6F7F0", "#00875A"], ["#FFF1E5", "#D96C00"],
+  ["#F3E8FF", "#7C3AED"], ["#FFE8EE", "#D6336C"], ["#E6FAF5", "#0B7285"],
+  ["#FFF4D6", "#A16207"], ["#EDEFF3", "#4E5968"],
+];
+function paintAvatar(el, name) {
+  const text = (name || "?").trim();
+  let hash = 0;
+  for (const ch of text) hash = (hash * 31 + ch.codePointAt(0)) >>> 0;
+  const [bg, fg] = AVATAR_COLORS[hash % AVATAR_COLORS.length];
+  el.style.background = bg;
+  el.style.color = fg;
+  el.textContent = text.slice(0, 1) || "?";
+}
+function dateLabel(iso) {
+  const today = new Date();
+  const pad = (n) => String(n).padStart(2, "0");
+  const todayIso = today.getFullYear() + "-" + pad(today.getMonth() + 1) + "-" + pad(today.getDate());
+  if (iso === todayIso) return "오늘";
+  const d = new Date(iso + "T00:00:00");
+  return (d.getMonth() + 1) + "월 " + d.getDate() + "일";
+}
 const TYPE_LABEL = {
   DEPOSIT: "입금", WITHDRAWAL: "출금",
   TRANSFER_IN: "이체 입금", TRANSFER_OUT: "이체 출금",
 };
 function txRow(item) {
   const incoming = item.signedAmount > 0;
-  const name = item.counterpartyAccountNumber
-    ? TYPE_LABEL[item.type] + " · " + item.counterpartyAccountNumber
-    : TYPE_LABEL[item.type];
-  const channel = item.channel === "REALTIME" ? "실시간" : "정산";
+  const name = item.counterpartyName || TYPE_LABEL[item.type];
+  const detail = item.memo && item.memo !== name ? item.memo
+    : item.channel === "REALTIME" ? "실시간 이체" : TYPE_LABEL[item.type];
   const row = document.createElement("div");
   row.className = "tx";
   row.innerHTML =
-    '<div class="icon' + (incoming ? " in" : "") + '">' + (incoming ? "↓" : "↑") + "</div>" +
+    '<div class="avatar" aria-hidden="true"></div>' +
     '<div class="main"><div class="name"></div><div class="meta"></div></div>' +
     '<div><div class="amount' + (incoming ? " in" : "") + '"></div><div class="after"></div></div>';
+  paintAvatar(row.querySelector(".avatar"), name);
   row.querySelector(".name").textContent = name;
-  row.querySelector(".meta").textContent = item.businessDate + " · " + channel;
+  row.querySelector(".meta").textContent = dateLabel(item.businessDate) + " · " + detail;
   row.querySelector(".amount").textContent = (incoming ? "+" : "-") + won(Math.abs(item.signedAmount));
   row.querySelector(".after").textContent = item.balanceAfter != null ? won(item.balanceAfter) : "";
   return row;
@@ -430,6 +490,7 @@ $("#seed-btn").addEventListener("click", async (e) => {
   }
 });
 $("#go-send").addEventListener("click", () => { renderRecipients(); show("send"); });
+$("#go-settle").addEventListener("click", () => show("settle"));
 
 /* ---------- 송금 ---------- */
 function renderRecipients() {
@@ -440,7 +501,7 @@ function renderRecipients() {
     btn.className = "recipient" + (state.selected && state.selected.id === a.id ? " selected" : "");
     btn.innerHTML = '<span class="avatar"></span><span><span class="name"></span>' +
       '<div class="num"></div></span><span class="check">✓</span>';
-    btn.querySelector(".avatar").textContent = a.ownerName.slice(0, 1);
+    paintAvatar(btn.querySelector(".avatar"), a.ownerName);
     btn.querySelector(".name").textContent = a.ownerName;
     btn.querySelector(".num").textContent = a.accountNumber;
     btn.addEventListener("click", () => { state.selected = a; renderRecipients(); validateSend(); });
@@ -497,6 +558,7 @@ $("#go-confirm").addEventListener("click", () => {
   name.className = "blue"; name.textContent = state.selected.ownerName + "님";
   $("#confirm-text").append(name, document.createTextNode("에게"),
     document.createElement("br"), document.createTextNode(won(state.amount) + "을 보낼까요?"));
+  paintAvatar($("#confirm-avatar"), state.selected.ownerName);
   $("#confirm-to").textContent = state.selected.ownerName;
   $("#confirm-number").textContent = state.selected.accountNumber;
   $("#confirm-after").textContent = won(state.me.balance - state.amount);

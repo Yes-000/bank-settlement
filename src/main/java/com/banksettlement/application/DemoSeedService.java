@@ -41,16 +41,16 @@ public class DemoSeedService {
 
         LocalDate today = LocalDate.ofInstant(clock.instant(), TransferExecutor.ZONE);
         // 급여/카드/생활 거래를 수집하고 정산까지 실행해 홈 내역과 정산 카드를 실제 데이터로 채운다.
-        collect("demo-tx-salary", mine, TransactionType.DEPOSIT, 2_270_000, today);
-        collect("demo-tx-card", mine, TransactionType.WITHDRAWAL, 84_500, today);
-        collect("demo-tx-rent", mine, TransactionType.WITHDRAWAL, 650_000, today);
-        collect("demo-tx-market", mine, TransactionType.WITHDRAWAL, 62_300, today);
-        collect("demo-tx-interest", mine, TransactionType.DEPOSIT, 1_240, today);
-        collect("demo-tx-transport", mine, TransactionType.WITHDRAWAL, 55_000, today);
-        collect("demo-tx-coffee", mine, TransactionType.WITHDRAWAL, 18_500, today);
-        collect("demo-tx-refund", mine, TransactionType.DEPOSIT, 32_000, today);
-        collect("demo-tx-phone", mine, TransactionType.WITHDRAWAL, 48_900, today);
-        collect("demo-tx-book", mine, TransactionType.WITHDRAWAL, 27_000, today);
+        collect("demo-tx-salary", mine, TransactionType.DEPOSIT, 2_270_000, today, "회사 급여", "12월 급여");
+        collect("demo-tx-rent", mine, TransactionType.WITHDRAWAL, 650_000, today, "집주인", "월세");
+        collect("demo-tx-card", mine, TransactionType.WITHDRAWAL, 84_500, today, "카드 결제", "생활비 카드");
+        collect("demo-tx-market", mine, TransactionType.WITHDRAWAL, 62_300, today, "동네 마트", "장보기");
+        collect("demo-tx-interest", mine, TransactionType.DEPOSIT, 1_240, today, "이자", "예금 이자");
+        collect("demo-tx-transport", mine, TransactionType.WITHDRAWAL, 55_000, today, "교통카드", "정기 충전");
+        collect("demo-tx-coffee", mine, TransactionType.WITHDRAWAL, 18_500, today, "카페", "커피");
+        collect("demo-tx-refund", mine, TransactionType.DEPOSIT, 32_000, today, "쇼핑몰 환불", "주문 취소");
+        collect("demo-tx-phone", mine, TransactionType.WITHDRAWAL, 48_900, today, "통신요금", "휴대폰 요금");
+        collect("demo-tx-book", mine, TransactionType.WITHDRAWAL, 27_000, today, "서점", "책 구매");
 
         SettlementBatch batch = settlementService.create("DEMO-" + today, today, ACTOR);
         settlementService.execute(batch.getId(), ACTOR);
@@ -62,7 +62,9 @@ public class DemoSeedService {
                 .orElseGet(() -> accountService.open(number, owner, openingBalance, ACTOR));
     }
 
-    private void collect(String key, Account account, TransactionType type, long amount, LocalDate date) {
-        transactionService.collect(key, account.getId(), type, amount, date, ACTOR);
+    private void collect(String key, Account account, TransactionType type, long amount, LocalDate date,
+                         String counterpartyName, String memo) {
+        transactionService.collect(key, account.getId(), type, amount, date, null, ACTOR,
+                counterpartyName, memo);
     }
 }

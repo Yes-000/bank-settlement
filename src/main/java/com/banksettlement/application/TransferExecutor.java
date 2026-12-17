@@ -81,10 +81,10 @@ public class TransferExecutor {
         String transferId = "rt:" + idempotencyKey;
         transactions.save(Transaction.realtime("rt-out:" + idempotencyKey, from,
                 TransactionType.TRANSFER_OUT, amount, businessDate, today, transferId, to,
-                from.getBalance(), now));
+                from.getBalance(), now, memo));
         transactions.save(Transaction.realtime("rt-in:" + idempotencyKey, to,
                 TransactionType.TRANSFER_IN, amount, businessDate, today, transferId, from,
-                to.getBalance(), now));
+                to.getBalance(), now, memo));
 
         List<RiskRule> flagged = flagIfSuspicious(transfer, from, amount, now);
 

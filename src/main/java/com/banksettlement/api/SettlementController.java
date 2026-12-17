@@ -39,7 +39,8 @@ public class SettlementController {
     @PostMapping("/transactions") @ResponseStatus(HttpStatus.CREATED)
     public Dtos.TransactionResponse collect(@Valid @RequestBody Dtos.CollectTransactionRequest req) {
         return Dtos.TransactionResponse.from(transactionService.collect(req.transactionKey(), req.accountId(),
-                req.type(), req.amount(), req.businessDate(), req.transferId(), req.actor()));
+                req.type(), req.amount(), req.businessDate(), req.transferId(), req.actor(),
+                req.counterpartyName(), req.memo()));
     }
     @PostMapping("/settlements") @ResponseStatus(HttpStatus.CREATED)
     public Dtos.SettlementResponse createSettlement(@Valid @RequestBody Dtos.CreateSettlementRequest req) {

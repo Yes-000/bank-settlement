@@ -31,6 +31,14 @@ public class TransactionService {
     @Transactional
     public Transaction collect(String transactionKey, Long accountId, TransactionType type,
                                long amount, LocalDate businessDate, String transferId, String actor) {
+        return collect(transactionKey, accountId, type, amount, businessDate, transferId, actor, null, null);
+    }
+
+    /** 상대 이름·메모까지 남기는 수집. 거래내역 화면이 "출금"이 아닌 실제 상대/적요를 보여준다. */
+    @Transactional
+    public Transaction collect(String transactionKey, Long accountId, TransactionType type,
+                               long amount, LocalDate businessDate, String transferId, String actor,
+                               String counterpartyName, String memo) {
         String normalizedTransferId = (transferId == null || transferId.isBlank()) ? null : transferId;
         if (normalizedTransferId != null && type != TransactionType.TRANSFER_IN && type != TransactionType.TRANSFER_OUT)
             throw new IllegalArgumentException("transferId는 이체 거래(TRANSFER_IN/TRANSFER_OUT)에만 붙일 수 있습니다.");
@@ -39,8 +47,10 @@ public class TransactionService {
                     .orElseThrow(() -> new NotFoundException("계좌를 찾을 수 없습니다: " + accountId));
             // 주말·공휴일 거래는 다음 영업일로 이월한다. 원래 요청일은 추적용으로 보존한다.
             LocalDate effectiveDate = calendar.rollForward(businessDate);
-            Transaction saved = transactions.save(new Transaction(transactionKey, account, type, amount,
-                    effectiveDate, businessDate, normalizedTransferId));
+            Transaction transaction = new Transaction(transactionKey, account, type, amount,
+                    effectiveDate, businessDate, normalizedTransferId);
+            transaction.describe(counterpartyName, memo);
+            Transaction saved = transactions.save(transaction);
             auditLogs.save(new AuditLog(actor, "TRANSACTION_COLLECTED", "TRANSACTION", transactionKey,
                     type + " " + amount + "원, 영업일 " + effectiveDate
                             + (effectiveDate.equals(businessDate) ? ""

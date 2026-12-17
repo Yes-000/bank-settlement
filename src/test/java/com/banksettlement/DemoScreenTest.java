@@ -44,6 +44,10 @@ class DemoScreenTest extends SettlementTestSupport {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.dailyLimit").value(10_000_000))
                 .andExpect(jsonPath("$.remainingToday").isNumber());
+        mockMvc.perform(get("/api/accounts/" + myId + "/transactions?size=10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[?(@.counterpartyName=='회사 급여')]").exists())
+                .andExpect(jsonPath("$.items[?(@.memo=='월세')]").exists());
         mockMvc.perform(get("/api/settlements/latest"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").isString());

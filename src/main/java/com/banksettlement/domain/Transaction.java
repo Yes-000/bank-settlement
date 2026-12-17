@@ -35,6 +35,10 @@ public class Transaction {
     /** 실시간 이체의 상대 계좌. 거래내역에서 상대방을 보여주기 위해 기록한다. */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "counterparty_account_id") private Account counterpartyAccount;
+    /** 거래내역에 보여줄 상대 이름. 수집 거래(급여·카드 등)는 계좌 FK가 없어 이름으로 남긴다. */
+    @Column(name = "counterparty_name", length = 100) private String counterpartyName;
+    /** 거래 메모/적요. 내역에서 거래 맥락을 보여준다. */
+    @Column(length = 200) private String memo;
     @ManyToOne(fetch = FetchType.LAZY) private SettlementBatch settlementBatch;
     @Column(nullable = false) private Instant createdAt = Instant.now();
     protected Transaction() {}
@@ -52,6 +56,13 @@ public class Transaction {
         this.amount = amount; this.businessDate = businessDate; this.requestedDate = requestedDate;
         this.transferId = transferId;
     }
+    public void describe(String counterpartyName, String memo) {
+        this.counterpartyName = blankToNull(counterpartyName);
+        this.memo = blankToNull(memo);
+    }
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
+    }
     public long signedAmount() { return type.signedAmount(amount); }
     public boolean isTransferLeg() { return transferId != null; }
     public void markSettled(SettlementBatch batch) {
@@ -64,11 +75,13 @@ public class Transaction {
      */
     public static Transaction realtime(String transactionKey, Account account, TransactionType type, long amount,
                                        LocalDate businessDate, LocalDate requestedDate, String transferId,
-                                       Account counterpartyAccount, long balanceAfter, Instant createdAt) {
+                                       Account counterpartyAccount, long balanceAfter, Instant createdAt,
+                                       String memo) {
         Transaction tx = new Transaction(transactionKey, account, type, amount, businessDate, requestedDate, transferId);
         tx.status = TransactionStatus.SETTLED;
         tx.channel = TransactionChannel.REALTIME;
         tx.counterpartyAccount = counterpartyAccount;
+        tx.describe(counterpartyAccount == null ? null : counterpartyAccount.getOwnerName(), memo);
         tx.balanceAfter = balanceAfter;
         tx.createdAt = createdAt;
         return tx;
@@ -85,6 +98,8 @@ public class Transaction {
     public TransactionChannel getChannel() { return channel; }
     public Long getBalanceAfter() { return balanceAfter; }
     public Account getCounterpartyAccount() { return counterpartyAccount; }
+    public String getCounterpartyName() { return counterpartyName; }
+    public String getMemo() { return memo; }
     public Instant getCreatedAt() { return createdAt; }
     public SettlementBatch getSettlementBatch() { return settlementBatch; }
 }
