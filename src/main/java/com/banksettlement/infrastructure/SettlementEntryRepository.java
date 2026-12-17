@@ -12,4 +12,9 @@ public interface SettlementEntryRepository extends JpaRepository<SettlementEntry
                                                       @Param("accountIds") List<Long> accountIds);
     @Query("select e from SettlementEntry e join fetch e.account where e.batch.id = :batchId order by e.account.id asc")
     List<SettlementEntry> findByBatchIdOrderByAccountIdAsc(@Param("batchId") Long batchId);
+    @Query("select e from SettlementEntry e join fetch e.account "
+            + "where e.batch.id = :batchId and e.status = :status order by e.account.id asc")
+    List<SettlementEntry> findByBatchIdAndStatus(@Param("batchId") Long batchId,
+                                                 @Param("status") EntryStatus status);
+    long countByStatus(EntryStatus status);
 }

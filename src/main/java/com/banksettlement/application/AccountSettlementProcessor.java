@@ -109,6 +109,7 @@ public class AccountSettlementProcessor {
         Map<Long, SettlementEntry> entryByAccount = entries.findByBatchIdAndAccountIdIn(batchId, accountIds).stream()
                 .collect(Collectors.toMap(e -> e.getAccount().getId(), e -> e));
         List<Long> failed = new ArrayList<>();
+        List<Long> settledTxIds = new ArrayList<>();
         for (Long accountId : accountIds) {
             Account account = locked.get(accountId);
             SettlementEntry entry = entryByAccount.computeIfAbsent(accountId,
@@ -123,10 +124,17 @@ public class AccountSettlementProcessor {
             } else {
                 long before = account.getBalance();
                 account.applyNet(net);
-                txs.forEach(t -> t.markSettled(batch));
+                txs.forEach(t -> settledTxIds.add(t.getId()));
                 entry.recordSuccess(net, txs.size(), before, account.getBalance());
                 entries.save(entry);
             }
+        }
+        if (!settledTxIds.isEmpty()) {
+            int updated = transactions.markSettledBulk(settledTxIds, batch,
+                    TransactionStatus.SETTLED, TransactionStatus.PENDING);
+            if (updated != settledTxIds.size())
+                throw new IllegalStateException("정산 중 거래 상태가 바뀌어 청크를 롤백합니다: 기대 "
+                        + settledTxIds.size() + "건, 실제 " + updated + "건");
         }
         return failed.isEmpty() ? Result.ok() : Result.failed(failed, "잔액 부족 계좌 " + failed.size() + "개 보류");
     }

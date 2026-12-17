@@ -12,7 +12,10 @@ public class Transaction {
     @ManyToOne(fetch = FetchType.LAZY, optional = false) private Account account;
     @Enumerated(EnumType.STRING) @Column(nullable = false, length = 20) private TransactionType type;
     @Column(nullable = false) private long amount;
+    /** 정산 대상 영업일. 주말·공휴일에 수집된 거래는 다음 영업일로 이월된 날짜가 들어간다. */
     @Column(name = "business_date", nullable = false) private LocalDate businessDate;
+    /** 수집 시 요청된 원래 날짜. 이월됐는지를 추적하기 위해 보존한다. */
+    @Column(name = "requested_date") private LocalDate requestedDate;
     /**
      * 이체 쌍을 묶는 키. TRANSFER_OUT과 TRANSFER_IN이 같은 transferId를 가지면
      * 정산 시 둘 다 반영되거나 둘 다 보류된다(이체 원자성).
@@ -28,9 +31,14 @@ public class Transaction {
     }
     public Transaction(String transactionKey, Account account, TransactionType type, long amount,
                        LocalDate businessDate, String transferId) {
+        this(transactionKey, account, type, amount, businessDate, businessDate, transferId);
+    }
+    public Transaction(String transactionKey, Account account, TransactionType type, long amount,
+                       LocalDate businessDate, LocalDate requestedDate, String transferId) {
         if (amount <= 0) throw new IllegalArgumentException("거래 금액은 1원 이상이어야 합니다.");
         this.transactionKey = transactionKey; this.account = account; this.type = type;
-        this.amount = amount; this.businessDate = businessDate; this.transferId = transferId;
+        this.amount = amount; this.businessDate = businessDate; this.requestedDate = requestedDate;
+        this.transferId = transferId;
     }
     public long signedAmount() { return type.signedAmount(amount); }
     public boolean isTransferLeg() { return transferId != null; }
@@ -44,6 +52,7 @@ public class Transaction {
     public TransactionType getType() { return type; }
     public long getAmount() { return amount; }
     public LocalDate getBusinessDate() { return businessDate; }
+    public LocalDate getRequestedDate() { return requestedDate; }
     public String getTransferId() { return transferId; }
     public TransactionStatus getStatus() { return status; }
     public SettlementBatch getSettlementBatch() { return settlementBatch; }

@@ -1,5 +1,6 @@
 package com.banksettlement.domain;
 import jakarta.persistence.*;
+import java.time.Instant;
 /**
  * 계좌 단위 정산 결과. (배치, 계좌) 유니크로 같은 계좌가 한 배치에서 두 번 반영되는 것을 막는다.
  *
@@ -21,6 +22,9 @@ public class SettlementEntry {
     @Column(nullable = false) private long balanceAfter;
     @Enumerated(EnumType.STRING) @Column(nullable = false, length = 20) private EntryStatus status;
     @Column(length = 500) private String failureReason;
+    /** 이 계좌가 이 배치에서 실패로 기록된 횟수(재처리 이력). */
+    @Column(nullable = false) private int failureCount;
+    private Instant lastFailedAt;
     protected SettlementEntry() {}
     public SettlementEntry(SettlementBatch batch, Account account) { this.batch = batch; this.account = account; }
 
@@ -43,6 +47,7 @@ public class SettlementEntry {
             this.balanceBefore = currentBalance; this.balanceAfter = currentBalance;
         }
         this.status = EntryStatus.FAILED; this.failureReason = reason;
+        this.failureCount++; this.lastFailedAt = Instant.now();
     }
     /** 실행 종료 시점의 최종 판정. */
     public void markFinalStatus(boolean success) {
@@ -62,4 +67,6 @@ public class SettlementEntry {
     public long getBalanceAfter() { return balanceAfter; }
     public EntryStatus getStatus() { return status; }
     public String getFailureReason() { return failureReason; }
+    public int getFailureCount() { return failureCount; }
+    public Instant getLastFailedAt() { return lastFailedAt; }
 }

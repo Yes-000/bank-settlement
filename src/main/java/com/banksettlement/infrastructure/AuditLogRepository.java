@@ -7,4 +7,5 @@ import java.time.LocalDate;
 import java.util.*;
 public interface AuditLogRepository extends JpaRepository<AuditLog, Long> {
     List<AuditLog> findAllByOrderByIdDesc();
+    List<AuditLog> findByTargetTypeAndTargetIdOrderByIdAsc(String targetType, String targetId);
 }

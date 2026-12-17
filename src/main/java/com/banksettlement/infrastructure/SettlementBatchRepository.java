@@ -9,4 +9,12 @@ public interface SettlementBatchRepository extends JpaRepository<SettlementBatch
     Optional<SettlementBatch> findBySettlementKey(String settlementKey);
     @Lock(LockModeType.PESSIMISTIC_WRITE) @Query("select b from SettlementBatch b where b.id = :id")
     Optional<SettlementBatch> findByIdForUpdate(@Param("id") Long id);
+    long countByStatus(SettlementStatus status);
+    /** 하트비트가 기준 시각보다 오래 끊긴 RUNNING 배치(죽은 실행 후보). */
+    @Query("select b from SettlementBatch b where b.status = :status and b.heartbeatAt is not null "
+            + "and b.heartbeatAt < :threshold order by b.id asc")
+    List<SettlementBatch> findStaleRunning(@Param("status") SettlementStatus status,
+                                           @Param("threshold") java.time.Instant threshold);
+    @Query("select coalesce(sum(b.recoveryCount), 0) from SettlementBatch b")
+    long sumRecoveryCount();
 }

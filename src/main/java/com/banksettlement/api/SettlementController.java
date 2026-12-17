@@ -11,13 +11,14 @@ import java.util.List;
 public class SettlementController {
     private final AccountService accountService; private final TransactionService transactionService;
     private final SettlementService settlementService; private final ReconciliationService reconciliationService;
+    private final FailureReportService failureReportService;
     private final AuditLogRepository auditLogs;
     public SettlementController(AccountService accountService, TransactionService transactionService,
                                 SettlementService settlementService, ReconciliationService reconciliationService,
-                                AuditLogRepository auditLogs) {
+                                FailureReportService failureReportService, AuditLogRepository auditLogs) {
         this.accountService = accountService; this.transactionService = transactionService;
         this.settlementService = settlementService; this.reconciliationService = reconciliationService;
-        this.auditLogs = auditLogs;
+        this.failureReportService = failureReportService; this.auditLogs = auditLogs;
     }
     private Dtos.SettlementResponse response(SettlementBatch batch) {
         return Dtos.SettlementResponse.from(batch, settlementService.entriesOf(batch.getId()),
@@ -48,6 +49,16 @@ public class SettlementController {
     @PostMapping("/settlements/{id}/reverse")
     public Dtos.SettlementResponse reverse(@PathVariable Long id, @Valid @RequestBody Dtos.ReverseSettlementRequest req) {
         return response(settlementService.reverse(id, req.actor(), req.reason()));
+    }
+    /** 죽은 RUNNING 배치 수동 복구. 하트비트가 살아 있으면 409, 끊겼으면 이어받아 재개한다. */
+    @PostMapping("/settlements/{id}/recover")
+    public Dtos.SettlementResponse recover(@PathVariable Long id, @Valid @RequestBody Dtos.ExecuteSettlementRequest req) {
+        return response(settlementService.recover(id, req.actor()));
+    }
+    /** 운영자용 실패 목록: 실패 계좌/사유/미정산 건수/실행 이력. */
+    @GetMapping("/settlements/{id}/failures")
+    public FailureReportService.Report failures(@PathVariable Long id) {
+        return failureReportService.failuresOf(id);
     }
     @GetMapping("/settlements/{id}")
     public Dtos.SettlementResponse getSettlement(@PathVariable Long id) {

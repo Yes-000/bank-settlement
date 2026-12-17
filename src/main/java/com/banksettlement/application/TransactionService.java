@@ -7,9 +7,11 @@ import java.time.LocalDate;
 @Service
 public class TransactionService {
     private final TransactionRepository transactions; private final AccountRepository accounts;
-    private final AuditLogRepository auditLogs;
-    public TransactionService(TransactionRepository transactions, AccountRepository accounts, AuditLogRepository auditLogs) {
-        this.transactions = transactions; this.accounts = accounts; this.auditLogs = auditLogs;
+    private final AuditLogRepository auditLogs; private final BusinessCalendar calendar;
+    public TransactionService(TransactionRepository transactions, AccountRepository accounts,
+                              AuditLogRepository auditLogs, BusinessCalendar calendar) {
+        this.transactions = transactions; this.accounts = accounts;
+        this.auditLogs = auditLogs; this.calendar = calendar;
     }
     /**
      * 거래 수집. transactionKey가 이미 있으면 새로 적재하지 않고 기존 거래를 돌려준다(수집 멱등성).
@@ -35,10 +37,14 @@ public class TransactionService {
         return transactions.findByTransactionKey(transactionKey).orElseGet(() -> {
             Account account = accounts.findById(accountId)
                     .orElseThrow(() -> new NotFoundException("계좌를 찾을 수 없습니다: " + accountId));
-            Transaction saved = transactions.save(
-                    new Transaction(transactionKey, account, type, amount, businessDate, normalizedTransferId));
+            // 주말·공휴일 거래는 다음 영업일로 이월한다. 원래 요청일은 추적용으로 보존한다.
+            LocalDate effectiveDate = calendar.rollForward(businessDate);
+            Transaction saved = transactions.save(new Transaction(transactionKey, account, type, amount,
+                    effectiveDate, businessDate, normalizedTransferId));
             auditLogs.save(new AuditLog(actor, "TRANSACTION_COLLECTED", "TRANSACTION", transactionKey,
-                    type + " " + amount + "원, 영업일 " + businessDate
+                    type + " " + amount + "원, 영업일 " + effectiveDate
+                            + (effectiveDate.equals(businessDate) ? ""
+                               : " (요청일 " + businessDate + "가 영업일이 아니어서 이월)")
                             + (normalizedTransferId != null ? ", transferId " + normalizedTransferId : "")));
             return saved;
         });
