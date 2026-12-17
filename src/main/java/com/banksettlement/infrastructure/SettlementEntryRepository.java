@@ -1,0 +1,12 @@
+package com.banksettlement.infrastructure;
+import com.banksettlement.domain.*;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.*;
+import org.springframework.data.repository.query.Param;
+import java.time.LocalDate;
+import java.util.*;
+public interface SettlementEntryRepository extends JpaRepository<SettlementEntry, Long> {
+    Optional<SettlementEntry> findByBatchIdAndAccountId(Long batchId, Long accountId);
+    @Query("select e from SettlementEntry e join fetch e.account where e.batch.id = :batchId order by e.account.id asc")
+    List<SettlementEntry> findByBatchIdOrderByAccountIdAsc(@Param("batchId") Long batchId);
+}

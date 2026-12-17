@@ -1,0 +1,13 @@
+spring:
+  application:
+    name: bank-settlement
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/bank_settlement}
+    username: ${DB_USERNAME:settlement}
+    password: ${DB_PASSWORD:settlement}
+  jpa:
+    hibernate:
+      ddl-auto: ${DDL_AUTO:update}
+    open-in-view: false
+server:
+  port: ${PORT:8080}
