@@ -9,7 +9,7 @@ import java.util.HashSet;
 
 @Configuration
 @EnableScheduling
-@EnableConfigurationProperties(SettlementProperties.class)
+@EnableConfigurationProperties({SettlementProperties.class, TransferProperties.class})
 public class AppConfig {
     /** 하트비트/복구 판정 같은 시간 의존 로직을 테스트에서 고정할 수 있게 Clock을 주입받는다. */
     @Bean

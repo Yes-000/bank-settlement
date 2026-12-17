@@ -18,8 +18,12 @@ class SettlementApiTest {
     @Autowired SettlementBatchRepository batchRepo; @Autowired SettlementEntryRepository entryRepo;
     @Autowired AuditLogRepository auditRepo;
     @Autowired ReversalEntryRepository reversalRepo;
+    @Autowired TransferRepository transferRepo;
+    @Autowired OutboxEventRepository outboxRepo;
+    @Autowired TransferRiskFlagRepository riskFlagRepo;
     @BeforeEach void clean() {
-        reversalRepo.deleteAll(); entryRepo.deleteAll(); txRepo.deleteAll(); batchRepo.deleteAll(); auditRepo.deleteAll(); accountRepo.deleteAll();
+        riskFlagRepo.deleteAll(); outboxRepo.deleteAll(); reversalRepo.deleteAll(); entryRepo.deleteAll();
+        txRepo.deleteAll(); transferRepo.deleteAll(); batchRepo.deleteAll(); auditRepo.deleteAll(); accountRepo.deleteAll();
     }
 
     @Test @DisplayName("API로 계좌 개설→거래 수집→정산→대사까지 흐른다")

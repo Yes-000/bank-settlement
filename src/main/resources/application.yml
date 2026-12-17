@@ -88,3 +88,17 @@ settlement:
       - 2027-10-11 # 한글날 대체공휴일
       - 2027-12-25 # 성탄절
       - 2027-12-27 # 성탄절 대체공휴일
+
+# 실시간 이체(제품 레이어) 정책. 한도/탐지 기준은 상품 정책이라 설정으로 관리한다.
+transfer:
+  limits:
+    per-transaction: ${TRANSFER_LIMIT_PER_TRANSACTION:5000000}   # 1회 한도 500만원
+    daily: ${TRANSFER_LIMIT_DAILY:10000000}                      # 1일 한도 1,000만원 (달력 날짜, Asia/Seoul)
+  risk:
+    high-amount-threshold: ${TRANSFER_RISK_HIGH_AMOUNT:3000000}  # 이 금액 이상이면 고액 플래그
+    rapid-window: 10m                                            # 단시간 반복 탐지 창
+    rapid-count-threshold: 5                                     # 창 안에 이 건수 이상이면 반복 플래그
+  outbox:
+    max-attempts: 5
+    scheduler-enabled: ${TRANSFER_OUTBOX_SCHEDULER_ENABLED:true}
+    scheduler-delay: 10s

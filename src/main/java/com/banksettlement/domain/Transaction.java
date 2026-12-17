@@ -4,7 +4,8 @@ import java.time.*;
 @Entity @Table(name = "transactions",
     uniqueConstraints = @UniqueConstraint(name = "uq_transaction_key", columnNames = "transaction_key"),
     indexes = {@Index(name = "idx_tx_date_status", columnList = "business_date,status"),
-               @Index(name = "idx_tx_transfer", columnList = "transfer_id")})
+               @Index(name = "idx_tx_transfer", columnList = "transfer_id"),
+               @Index(name = "idx_tx_account_history", columnList = "account_id,id")})
 public class Transaction {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) private Long id;
     /** 수집 멱등성 키. 같은 거래가 두 번 들어와도 한 건만 적재된다. */
@@ -23,6 +24,17 @@ public class Transaction {
      */
     @Column(name = "transfer_id", length = 80) private String transferId;
     @Enumerated(EnumType.STRING) @Column(nullable = false, length = 20) private TransactionStatus status = TransactionStatus.PENDING;
+    /**
+     * 반영 경로. REALTIME 거래는 잔액이 이미 반영된 채 SETTLED로 기록되므로
+     * 밤 정산 배치가 다시 반영하지 않는다. 대사에서는 이 값으로 실시간분을 따로 검증한다.
+     */
+    @Enumerated(EnumType.STRING) @Column(nullable = false, length = 20)
+    private TransactionChannel channel = TransactionChannel.COLLECTED;
+    /** 실시간 반영 직후 잔액(거래내역 표시용). 배치 정산 거래는 계좌 단위 순액만 있어 null이다. */
+    @Column(name = "balance_after") private Long balanceAfter;
+    /** 실시간 이체의 상대 계좌. 거래내역에서 상대방을 보여주기 위해 기록한다. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "counterparty_account_id") private Account counterpartyAccount;
     @ManyToOne(fetch = FetchType.LAZY) private SettlementBatch settlementBatch;
     @Column(nullable = false) private Instant createdAt = Instant.now();
     protected Transaction() {}
@@ -46,6 +58,21 @@ public class Transaction {
         if (status == TransactionStatus.SETTLED) throw new IllegalStateException("이미 정산된 거래입니다: " + transactionKey);
         this.status = TransactionStatus.SETTLED; this.settlementBatch = batch;
     }
+    /**
+     * 실시간 이체 거래 행 생성. 잔액은 호출 쪽이 같은 트랜잭션에서 이미 반영했고,
+     * 이 행은 반영 완료(SETTLED) 상태로 기록돼 정산 배치가 건너뛴다.
+     */
+    public static Transaction realtime(String transactionKey, Account account, TransactionType type, long amount,
+                                       LocalDate businessDate, LocalDate requestedDate, String transferId,
+                                       Account counterpartyAccount, long balanceAfter, Instant createdAt) {
+        Transaction tx = new Transaction(transactionKey, account, type, amount, businessDate, requestedDate, transferId);
+        tx.status = TransactionStatus.SETTLED;
+        tx.channel = TransactionChannel.REALTIME;
+        tx.counterpartyAccount = counterpartyAccount;
+        tx.balanceAfter = balanceAfter;
+        tx.createdAt = createdAt;
+        return tx;
+    }
     public Long getId() { return id; }
     public String getTransactionKey() { return transactionKey; }
     public Account getAccount() { return account; }
@@ -55,5 +82,9 @@ public class Transaction {
     public LocalDate getRequestedDate() { return requestedDate; }
     public String getTransferId() { return transferId; }
     public TransactionStatus getStatus() { return status; }
+    public TransactionChannel getChannel() { return channel; }
+    public Long getBalanceAfter() { return balanceAfter; }
+    public Account getCounterpartyAccount() { return counterpartyAccount; }
+    public Instant getCreatedAt() { return createdAt; }
     public SettlementBatch getSettlementBatch() { return settlementBatch; }
 }

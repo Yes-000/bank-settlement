@@ -11,6 +11,9 @@ import java.util.stream.Collectors;
  * 2) 계좌별 entry 순액 == 그 계좌 거래 합계 (부분 실패 entry도 반영된 누적값 기준이라 함께 검증한다)
  * 3) entry의 잔액 변화량(after-before) == 순액
  * 4) 역분개된 배치는 역분개 순액 합계 == -entry 순액 합계 (원본 + 역분개 = 0)
+ * 5) 같은 영업일에 실시간으로 이미 반영된 거래(REALTIME 채널)의 순액 합계 == 0
+ *    실시간 이체는 출금/입금 쌍이라 전체 순액이 0이어야 하고, 배치가 이 거래들을
+ *    다시 반영했다면 entry 합계(1)와 어긋나 여기서도 드러난다.
  *
  * 역분개 후에도 원본 entry/거래는 그대로이므로 1)~3)은 역분개 전과 똑같이 성립해야 하고,
  * 4)가 "되돌린 금액이 원래 금액과 정확히 반대인가"를 추가로 검증한다.
@@ -28,7 +31,8 @@ public class ReconciliationService {
     public record Report(Long batchId, String settlementKey, boolean balanced,
                          long entryTotalNetAmount, long transactionTotalNetAmount,
                          int settledTransactionCount, List<Mismatch> mismatches,
-                         boolean reversed, long reversalTotalNetAmount) {}
+                         boolean reversed, long reversalTotalNetAmount,
+                         int realtimeTransactionCount, long realtimeNetAmount) {}
 
     @Transactional(readOnly = true)
     public Report reconcile(Long batchId) {
@@ -64,9 +68,15 @@ public class ReconciliationService {
         long txTotal = settled.stream().mapToLong(Transaction::signedAmount).reduce(0L, Math::addExact);
         long reversalTotal = reversals.findByBatchIdOrderByAccountIdAsc(batchId).stream()
                 .mapToLong(ReversalEntry::getNetAmount).reduce(0L, Math::addExact);
+        // 실시간 반영분은 배치 entry에 들어가지 않는다. 쌍(출금/입금)의 순액이 0인지로 검증한다.
+        List<Transaction> realtime = transactions.findByBusinessDateAndChannel(
+                batch.getBusinessDate(), TransactionChannel.REALTIME);
+        long realtimeNet = realtime.stream().mapToLong(Transaction::signedAmount).reduce(0L, Math::addExact);
         boolean balanced = mismatches.isEmpty() && entryTotal == txTotal
-                && (!batch.isReversed() || reversalTotal == -entryTotal);
+                && (!batch.isReversed() || reversalTotal == -entryTotal)
+                && realtimeNet == 0;
         return new Report(batchId, batch.getSettlementKey(), balanced, entryTotal, txTotal,
-                settled.size(), mismatches, batch.isReversed(), reversalTotal);
+                settled.size(), mismatches, batch.isReversed(), reversalTotal,
+                realtime.size(), realtimeNet);
     }
 }

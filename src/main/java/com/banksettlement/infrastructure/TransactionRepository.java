@@ -11,6 +11,19 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
     List<Transaction> findBySettlementBatchId(Long batchId);
     long countByTransactionKey(String transactionKey);
     long countByStatus(TransactionStatus status);
+    /** 대사 검증용: 해당 영업일에 실시간으로 이미 반영된 거래(배치가 건너뛴 분). */
+    List<Transaction> findByBusinessDateAndChannel(LocalDate businessDate, TransactionChannel channel);
+
+    /**
+     * 거래내역 커서 페이지네이션: id가 cursor보다 작은 거래를 최신순으로 읽는다.
+     * (account_id, id) 인덱스를 타므로 내역이 쌓여도 페이지 비용이 일정하다.
+     * offset 방식과 달리 조회 도중 새 거래가 들어와도 페이지가 밀리지 않는다.
+     */
+    @Query("select t from Transaction t left join fetch t.counterpartyAccount "
+            + "where t.account.id = :accountId and (:cursor is null or t.id < :cursor) "
+            + "order by t.id desc")
+    List<Transaction> findHistory(@Param("accountId") Long accountId, @Param("cursor") Long cursor,
+                                  org.springframework.data.domain.Pageable pageable);
 
     /** PENDING 거래를 엔티티 전체가 아니라 id/계좌/이체 키만 읽는 커서 조회용 프로젝션. */
     interface PendingTransactionView {

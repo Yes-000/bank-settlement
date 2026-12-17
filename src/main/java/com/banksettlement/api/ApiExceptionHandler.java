@@ -17,6 +17,17 @@ public class ApiExceptionHandler {
     ResponseEntity<Dtos.ErrorResponse> reversalRejected(ReversalRejectedException e) {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(new Dtos.ErrorResponse(e.getMessage()));
     }
+    @ExceptionHandler(IdempotencyConflictException.class)
+    ResponseEntity<Dtos.ErrorResponse> idempotencyConflict(IdempotencyConflictException e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new Dtos.ErrorResponse(e.getMessage()));
+    }
+    /** 잔액 부족/한도 초과는 요청 형식 오류가 아니라 처리 불가 상태라 422로 구분한다. */
+    @ExceptionHandler({com.banksettlement.domain.InsufficientBalanceException.class,
+            TransferLimitExceededException.class})
+    ResponseEntity<Dtos.ErrorResponse> unprocessable(RuntimeException e) {
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY)
+                .body(new Dtos.ErrorResponse(e.getMessage()));
+    }
     @ExceptionHandler({IllegalArgumentException.class, IllegalStateException.class})
     ResponseEntity<Dtos.ErrorResponse> badRequest(RuntimeException e) {
         return ResponseEntity.badRequest().body(new Dtos.ErrorResponse(e.getMessage()));

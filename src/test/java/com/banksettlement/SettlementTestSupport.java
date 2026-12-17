@@ -19,6 +19,10 @@ abstract class SettlementTestSupport {
     @Autowired SettlementEntryRepository entryRepo;
     @Autowired ReversalEntryRepository reversalRepo;
     @Autowired AuditLogRepository auditLogs;
+    @Autowired TransferService transferService;
+    @Autowired TransferRepository transferRepo;
+    @Autowired OutboxEventRepository outboxRepo;
+    @Autowired TransferRiskFlagRepository riskFlagRepo;
 
     static final LocalDate DAY = LocalDate.of(2026, 12, 17);
     private static final AtomicInteger SEQUENCE = new AtomicInteger();
@@ -26,7 +30,8 @@ abstract class SettlementTestSupport {
 
     @BeforeEach void setUp() {
         suffix = "-" + SEQUENCE.incrementAndGet();
-        reversalRepo.deleteAll(); entryRepo.deleteAll(); transactions.deleteAll(); batchRepo.deleteAll();
+        riskFlagRepo.deleteAll(); outboxRepo.deleteAll(); reversalRepo.deleteAll(); entryRepo.deleteAll();
+        transactions.deleteAll(); transferRepo.deleteAll(); batchRepo.deleteAll();
         auditLogs.deleteAll(); accountRepo.deleteAll();
     }
 

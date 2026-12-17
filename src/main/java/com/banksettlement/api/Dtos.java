@@ -63,6 +63,57 @@ public final class Dtos {
                     reversalEntries.stream().map(ReversalEntryResponse::from).toList());
         }
     }
+    /** 멱등성 키는 Idempotency-Key 헤더가 우선이고, 바디 값은 헤더를 못 보내는 클라이언트용이다. */
+    public record TransferRequest(String idempotencyKey, @NotNull Long fromAccountId,
+                                  @NotNull Long toAccountId, @Min(1) long amount,
+                                  @NotBlank String actor, @Size(max = 200) String memo) {}
+    public record TransferResponse(Long transferId, String idempotencyKey,
+                                   Long fromAccountId, String fromAccountNumber,
+                                   Long toAccountId, String toAccountNumber,
+                                   long amount, long fromBalanceAfter, long toBalanceAfter,
+                                   LocalDate businessDate, TransferStatus status,
+                                   boolean replayed, List<RiskRule> flaggedRules, Instant createdAt) {
+        static TransferResponse from(com.banksettlement.application.TransferExecutor.Result result) {
+            Transfer t = result.transfer();
+            return new TransferResponse(t.getId(), t.getIdempotencyKey(),
+                    t.getFromAccount().getId(), t.getFromAccount().getAccountNumber(),
+                    t.getToAccount().getId(), t.getToAccount().getAccountNumber(),
+                    t.getAmount(), t.getFromBalanceAfter(), t.getToBalanceAfter(),
+                    t.getBusinessDate(), t.getStatus(), result.replayed(),
+                    result.flaggedRules(), t.getCreatedAt());
+        }
+    }
+    public record HistoryItemResponse(Long transactionId, TransactionType type, long amount,
+                                      long signedAmount, TransactionChannel channel,
+                                      TransactionStatus status, Long balanceAfter,
+                                      String counterpartyAccountNumber, String transferId,
+                                      LocalDate businessDate, Instant createdAt) {
+        static HistoryItemResponse from(Transaction t) {
+            return new HistoryItemResponse(t.getId(), t.getType(), t.getAmount(), t.signedAmount(),
+                    t.getChannel(), t.getStatus(), t.getBalanceAfter(),
+                    t.getCounterpartyAccount() == null ? null
+                            : t.getCounterpartyAccount().getAccountNumber(),
+                    t.getTransferId(), t.getBusinessDate(), t.getCreatedAt());
+        }
+    }
+    public record HistoryResponse(Long accountId, List<HistoryItemResponse> items,
+                                  Long nextCursor, boolean hasMore) {}
+    public record RiskFlagResponse(Long id, Long transferId, Long accountId, String accountNumber,
+                                   RiskRule rule, String detail, Instant createdAt) {
+        static RiskFlagResponse from(TransferRiskFlag f) {
+            return new RiskFlagResponse(f.getId(), f.getTransfer().getId(), f.getAccount().getId(),
+                    f.getAccount().getAccountNumber(), f.getRule(), f.getDetail(), f.getCreatedAt());
+        }
+    }
+    public record OutboxEventResponse(Long id, String eventType, String aggregateType, Long aggregateId,
+                                      String payload, OutboxStatus status, int attemptCount,
+                                      String lastError, Instant createdAt, Instant sentAt) {
+        static OutboxEventResponse from(OutboxEvent e) {
+            return new OutboxEventResponse(e.getId(), e.getEventType(), e.getAggregateType(),
+                    e.getAggregateId(), e.getPayload(), e.getStatus(), e.getAttemptCount(),
+                    e.getLastError(), e.getCreatedAt(), e.getSentAt());
+        }
+    }
     public record AuditLogResponse(Long id, String actor, String action, String targetType, String targetId,
                                    String detail, Instant createdAt) {
         static AuditLogResponse from(AuditLog a) {

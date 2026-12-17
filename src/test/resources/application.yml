@@ -28,3 +28,8 @@ settlement:
     holidays:
       - 2026-12-25 # 성탄절 (금)
       - 2027-01-01 # 신정 (금)
+
+transfer:
+  outbox:
+    # 테스트에서는 스케줄러가 끼어들지 않게 끄고, 발송은 직접 호출해 검증한다
+    scheduler-enabled: false

@@ -22,6 +22,9 @@ class SettlementServiceTest {
     @Autowired SettlementEntryRepository entryRepo;
     @Autowired AuditLogRepository auditLogs;
     @Autowired ReversalEntryRepository reversalRepo;
+    @Autowired TransferRepository transferRepo;
+    @Autowired OutboxEventRepository outboxRepo;
+    @Autowired TransferRiskFlagRepository riskFlagRepo;
     @Autowired EntityManager entityManager;
     @Autowired TransactionTemplate txTemplate;
 
@@ -31,7 +34,8 @@ class SettlementServiceTest {
 
     @BeforeEach void setUp() {
         suffix = "-" + (++sequence);
-        reversalRepo.deleteAll(); entryRepo.deleteAll(); transactions.deleteAll(); batchRepo.deleteAll();
+        riskFlagRepo.deleteAll(); outboxRepo.deleteAll(); reversalRepo.deleteAll(); entryRepo.deleteAll();
+        transactions.deleteAll(); transferRepo.deleteAll(); batchRepo.deleteAll();
         auditLogs.deleteAll(); accountRepo.deleteAll();
     }
     Account open(long balance) {
