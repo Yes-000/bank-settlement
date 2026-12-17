@@ -1,5 +1,7 @@
 # 은행 정산 프로그램 (Bank Settlement)
 
+[![CI](https://github.com/Yes-000/bank-settlement/actions/workflows/ci.yml/badge.svg)](https://github.com/Yes-000/bank-settlement/actions/workflows/ci.yml)
+
 하루치 거래를 모아 계좌별로 정산하는 배치 프로그램입니다.
 핵심은 기능 개수가 아니라 **"두 번 실행해도, 중간에 실패해도, 돈이 두 번 나가거나 사라지지 않는다"**는 보장입니다.
 잘못 정산했으면 지우는 게 아니라 **역분개(반대 분개)**로 되돌리고, 이체는 **양쪽이 함께 반영되거나 함께 보류**됩니다.
@@ -63,8 +65,11 @@
 병렬만으로는 오히려 느려졌습니다(18~21초). 병목이 거래 엔티티를 하나씩 업데이트하는 dirty-checking 비용이라
 청크 단위 일괄 UPDATE(`markSettledBulk`)로 바꾼 뒤에야 병렬이 순차를 앞섰습니다.
 개선 폭은 크지 않습니다(약 6,000 → 약 6,300~6,600건/초). 측정하지 않은 것은 주장하지 않습니다.
-단, 이 숫자는 **H2 인메모리 기준**이라 운영 PostgreSQL 수치로 읽으면 안 됩니다.
-네트워크 왕복이 있는 실제 DB에서는 청크/일괄 쿼리/병렬의 효과가 더 클 것으로 보지만, 그 역시 측정 전에는 주장하지 않습니다.
+위 숫자는 **H2 인메모리 기준**입니다. 같은 테스트를 실제 PostgreSQL 17.5(로컬, 같은 머신·같은 CPU 쿼터,
+유닉스 소켓 접속, 기본 설정)에서도 돌려봤습니다: 100,000건에 **14.8초(약 6,700건/초) / 13.7초(약 7,300건/초)**,
+2회 측정입니다. 세 번째 실행은 측정 환경의 디스크 공간 부족으로 DB가 내려가 실패해서 숫자로 쓰지 않았습니다.
+로컬 소켓 접속이라 네트워크 왕복이 없는 조건이고, 운영 환경 수치로 일반화할 수는 없습니다.
+다만 "H2라서 빠른 것 아니냐"는 의문에는, 실제 PostgreSQL에서도 같은 자릿수였다고 답할 수 있습니다.
 
 ```bash
 ./mvnw test -Dtest=SettlementThroughputTest
@@ -80,6 +85,8 @@ src/main/java/com/banksettlement/
 ├── infrastructure/  # Spring Data JPA 리포지토리
 ├── config/          # 설정 프로퍼티(복구/실행 튜닝/공휴일), Clock
 └── api/             # REST 컨트롤러, DTO, 예외 처리
+src/main/resources/db/migration/   # Flyway 마이그레이션 (스키마의 소유권은 여기)
+.github/workflows/ci.yml           # CI: 정확성 테스트는 매 푸시/PR, 처리량 측정은 수동/주간 분리
 ```
 
 ## 실행 방법
@@ -96,6 +103,12 @@ src/main/java/com/banksettlement/
 docker compose up -d        # PostgreSQL 16
 ./mvnw spring-boot:run         # http://localhost:8080
 ```
+
+스키마는 JPA가 만들지 않습니다. 기동 시 **Flyway 마이그레이션**(`src/main/resources/db/migration/V1__init.sql`)이
+적용되고, JPA는 `ddl-auto: validate`로 엔티티와 스키마가 맞는지만 검증합니다.
+스키마를 바꿀 때는 기존 파일을 고치지 않고 `V2__...sql`을 새로 추가합니다.
+테스트(H2)도 같은 마이그레이션을 적용한 뒤 validate하므로, 마이그레이션이 엔티티와 어긋나면 테스트에서 바로 깨집니다.
+이미 `ddl-auto`로 만들어진 기존 DB에 처음 붙을 때는 `baseline-on-migrate`로 현재 상태를 기준점으로 잡습니다.
 
 접속 정보는 환경변수로 바꿀 수 있습니다: `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `PORT`.
 

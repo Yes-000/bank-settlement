@@ -4,9 +4,13 @@ spring:
     username: sa
     password:
     driver-class-name: org.h2.Driver
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
   jpa:
     hibernate:
-      ddl-auto: create-drop
+      # 운영과 같은 경로로 검증한다: Flyway가 스키마를 만들고 JPA는 validate만 한다
+      ddl-auto: validate
     open-in-view: false
     properties:
       hibernate:
