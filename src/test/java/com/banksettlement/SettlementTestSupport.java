@@ -1,0 +1,46 @@
+package com.banksettlement;
+import com.banksettlement.application.*;
+import com.banksettlement.domain.*;
+import com.banksettlement.infrastructure.*;
+import org.junit.jupiter.api.BeforeEach;
+import org.springframework.beans.factory.annotation.Autowired;
+import java.time.LocalDate;
+import java.util.concurrent.atomic.AtomicInteger;
+
+/** 새 기능 테스트들의 공통 준비: 테이블 정리와 계좌/거래 생성 헬퍼 */
+abstract class SettlementTestSupport {
+    @Autowired AccountService accountService;
+    @Autowired TransactionService transactionService;
+    @Autowired SettlementService settlementService;
+    @Autowired ReconciliationService reconciliationService;
+    @Autowired TransactionRepository transactions;
+    @Autowired AccountRepository accountRepo;
+    @Autowired SettlementBatchRepository batchRepo;
+    @Autowired SettlementEntryRepository entryRepo;
+    @Autowired ReversalEntryRepository reversalRepo;
+    @Autowired AuditLogRepository auditLogs;
+
+    static final LocalDate DAY = LocalDate.of(2026, 12, 17);
+    private static final AtomicInteger SEQUENCE = new AtomicInteger();
+    String suffix;
+
+    @BeforeEach void setUp() {
+        suffix = "-" + SEQUENCE.incrementAndGet();
+        reversalRepo.deleteAll(); entryRepo.deleteAll(); transactions.deleteAll(); batchRepo.deleteAll();
+        auditLogs.deleteAll(); accountRepo.deleteAll();
+    }
+
+    Account open(long balance) {
+        return accountService.open("220-333" + suffix + "-" + System.nanoTime() % 100000, "홍길동", balance, "tester");
+    }
+    void collect(String key, Account account, TransactionType type, long amount) {
+        transactionService.collect(key + suffix, account.getId(), type, amount, DAY, "tester");
+    }
+    void collectTransfer(String key, Account account, TransactionType type, long amount, String transferId) {
+        transactionService.collect(key + suffix, account.getId(), type, amount, DAY, transferId + suffix, "tester");
+    }
+    long balanceOf(Account account) { return accountService.get(account.getId()).getBalance(); }
+    TransactionStatus statusOf(String key) {
+        return transactions.findByTransactionKey(key + suffix).orElseThrow().getStatus();
+    }
+}

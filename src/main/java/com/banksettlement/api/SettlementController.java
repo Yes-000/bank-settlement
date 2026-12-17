@@ -19,6 +19,10 @@ public class SettlementController {
         this.settlementService = settlementService; this.reconciliationService = reconciliationService;
         this.auditLogs = auditLogs;
     }
+    private Dtos.SettlementResponse response(SettlementBatch batch) {
+        return Dtos.SettlementResponse.from(batch, settlementService.entriesOf(batch.getId()),
+                settlementService.reversalEntriesOf(batch.getId()));
+    }
     @PostMapping("/accounts") @ResponseStatus(HttpStatus.CREATED)
     public Dtos.AccountResponse openAccount(@Valid @RequestBody Dtos.OpenAccountRequest req) {
         return Dtos.AccountResponse.from(accountService.open(req.accountNumber(), req.ownerName(), req.openingBalance(), req.actor()));
@@ -30,22 +34,24 @@ public class SettlementController {
     @PostMapping("/transactions") @ResponseStatus(HttpStatus.CREATED)
     public Dtos.TransactionResponse collect(@Valid @RequestBody Dtos.CollectTransactionRequest req) {
         return Dtos.TransactionResponse.from(transactionService.collect(req.transactionKey(), req.accountId(),
-                req.type(), req.amount(), req.businessDate(), req.actor()));
+                req.type(), req.amount(), req.businessDate(), req.transferId(), req.actor()));
     }
     @PostMapping("/settlements") @ResponseStatus(HttpStatus.CREATED)
     public Dtos.SettlementResponse createSettlement(@Valid @RequestBody Dtos.CreateSettlementRequest req) {
-        SettlementBatch batch = settlementService.create(req.settlementKey(), req.businessDate(), req.actor());
-        return Dtos.SettlementResponse.from(batch, settlementService.entriesOf(batch.getId()));
+        return response(settlementService.create(req.settlementKey(), req.businessDate(), req.actor()));
     }
     @PostMapping("/settlements/{id}/execute")
     public Dtos.SettlementResponse execute(@PathVariable Long id, @Valid @RequestBody Dtos.ExecuteSettlementRequest req) {
-        SettlementBatch batch = settlementService.execute(id, req.actor());
-        return Dtos.SettlementResponse.from(batch, settlementService.entriesOf(batch.getId()));
+        return response(settlementService.execute(id, req.actor()));
+    }
+    /** 역분개(정산 취소). 두 번 호출해도 한 번만 원복된다. */
+    @PostMapping("/settlements/{id}/reverse")
+    public Dtos.SettlementResponse reverse(@PathVariable Long id, @Valid @RequestBody Dtos.ReverseSettlementRequest req) {
+        return response(settlementService.reverse(id, req.actor(), req.reason()));
     }
     @GetMapping("/settlements/{id}")
     public Dtos.SettlementResponse getSettlement(@PathVariable Long id) {
-        SettlementBatch batch = settlementService.get(id);
-        return Dtos.SettlementResponse.from(batch, settlementService.entriesOf(batch.getId()));
+        return response(settlementService.get(id));
     }
     @GetMapping("/settlements/{id}/reconciliation")
     public ReconciliationService.Report reconcile(@PathVariable Long id) {

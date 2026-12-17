@@ -13,6 +13,10 @@ public class ApiExceptionHandler {
     ResponseEntity<Dtos.ErrorResponse> alreadyRunning(SettlementAlreadyRunningException e) {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(new Dtos.ErrorResponse(e.getMessage()));
     }
+    @ExceptionHandler(ReversalRejectedException.class)
+    ResponseEntity<Dtos.ErrorResponse> reversalRejected(ReversalRejectedException e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new Dtos.ErrorResponse(e.getMessage()));
+    }
     @ExceptionHandler({IllegalArgumentException.class, IllegalStateException.class})
     ResponseEntity<Dtos.ErrorResponse> badRequest(RuntimeException e) {
         return ResponseEntity.badRequest().body(new Dtos.ErrorResponse(e.getMessage()));

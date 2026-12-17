@@ -10,19 +10,24 @@ public final class Dtos {
     public record AccountResponse(Long id, String accountNumber, String ownerName, long balance) {
         static AccountResponse from(Account a) { return new AccountResponse(a.getId(), a.getAccountNumber(), a.getOwnerName(), a.getBalance()); }
     }
+    /** transferId는 이체 쌍(TRANSFER_OUT/TRANSFER_IN)을 묶을 때만 쓴다. 없으면 단독 거래. */
     public record CollectTransactionRequest(@NotBlank String transactionKey, @NotNull Long accountId,
                                             @NotNull TransactionType type, @Min(1) long amount,
-                                            @NotNull LocalDate businessDate, @NotBlank String actor) {}
+                                            @NotNull LocalDate businessDate, String transferId,
+                                            @NotBlank String actor) {}
     public record TransactionResponse(Long id, String transactionKey, Long accountId, TransactionType type,
-                                      long amount, long signedAmount, LocalDate businessDate, TransactionStatus status) {
+                                      long amount, long signedAmount, LocalDate businessDate, String transferId,
+                                      TransactionStatus status) {
         static TransactionResponse from(Transaction t) {
             return new TransactionResponse(t.getId(), t.getTransactionKey(), t.getAccount().getId(), t.getType(),
-                    t.getAmount(), t.signedAmount(), t.getBusinessDate(), t.getStatus());
+                    t.getAmount(), t.signedAmount(), t.getBusinessDate(), t.getTransferId(), t.getStatus());
         }
     }
     public record CreateSettlementRequest(@NotBlank String settlementKey, @NotNull LocalDate businessDate,
                                           @NotBlank String actor) {}
     public record ExecuteSettlementRequest(@NotBlank String actor) {}
+    /** 역분개 사유는 필수다. 왜 되돌렸는지가 기록에 남아야 한다. */
+    public record ReverseSettlementRequest(@NotBlank String actor, @NotBlank String reason) {}
     public record EntryResponse(Long accountId, String accountNumber, long netAmount, int transactionCount,
                                 long balanceBefore, long balanceAfter, EntryStatus status, String failureReason) {
         static EntryResponse from(SettlementEntry e) {
@@ -30,13 +35,26 @@ public final class Dtos {
                     e.getTransactionCount(), e.getBalanceBefore(), e.getBalanceAfter(), e.getStatus(), e.getFailureReason());
         }
     }
+    public record ReversalEntryResponse(Long accountId, String accountNumber, Long originalEntryId, long netAmount,
+                                        long balanceBefore, long balanceAfter, String actor, String reason,
+                                        Instant createdAt) {
+        static ReversalEntryResponse from(ReversalEntry r) {
+            return new ReversalEntryResponse(r.getAccount().getId(), r.getAccount().getAccountNumber(),
+                    r.getOriginalEntry().getId(), r.getNetAmount(), r.getBalanceBefore(), r.getBalanceAfter(),
+                    r.getActor(), r.getReason(), r.getCreatedAt());
+        }
+    }
     public record SettlementResponse(Long id, String settlementKey, LocalDate businessDate, SettlementStatus status,
                                      long totalNetAmount, int settledTransactionCount, int failedAccountCount,
-                                     List<EntryResponse> entries) {
-        static SettlementResponse from(SettlementBatch b, List<SettlementEntry> entries) {
+                                     Instant reversedAt, String reversedBy, String reversalReason,
+                                     List<EntryResponse> entries, List<ReversalEntryResponse> reversalEntries) {
+        static SettlementResponse from(SettlementBatch b, List<SettlementEntry> entries,
+                                       List<ReversalEntry> reversalEntries) {
             return new SettlementResponse(b.getId(), b.getSettlementKey(), b.getBusinessDate(), b.getStatus(),
                     b.getTotalNetAmount(), b.getSettledTransactionCount(), b.getFailedAccountCount(),
-                    entries.stream().map(EntryResponse::from).toList());
+                    b.getReversedAt(), b.getReversedBy(), b.getReversalReason(),
+                    entries.stream().map(EntryResponse::from).toList(),
+                    reversalEntries.stream().map(ReversalEntryResponse::from).toList());
         }
     }
     public record AuditLogResponse(Long id, String actor, String action, String targetType, String targetId,

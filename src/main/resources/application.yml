@@ -9,5 +9,12 @@ spring:
     hibernate:
       ddl-auto: ${DDL_AUTO:update}
     open-in-view: false
+    properties:
+      hibernate:
+        # 거래 상태 변경 같은 대량 update를 JDBC 배치로 묶는다
+        jdbc:
+          batch_size: 100
+        order_inserts: true
+        order_updates: true
 server:
   port: ${PORT:8080}

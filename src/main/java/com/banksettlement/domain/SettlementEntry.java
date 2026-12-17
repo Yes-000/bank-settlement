@@ -1,6 +1,14 @@
 package com.banksettlement.domain;
 import jakarta.persistence.*;
-/** 계좌 단위 정산 결과. (배치, 계좌) 유니크로 같은 계좌가 한 배치에서 두 번 반영되는 것을 막는다. */
+/**
+ * 계좌 단위 정산 결과. (배치, 계좌) 유니크로 같은 계좌가 한 배치에서 두 번 반영되는 것을 막는다.
+ *
+ * netAmount/transactionCount는 이 배치에서 이 계좌에 "실제로 반영된" 누적값이다.
+ * 한 계좌가 단독 거래 단위와 이체 단위 등 여러 처리 단위에 걸쳐 정산될 수 있고,
+ * 일부 단위만 실패할 수 있으므로, 실패한 시도의 금액은 netAmount에 넣지 않는다.
+ * 그래야 부분 실패 상태에서도 entry 순액과 정산 완료 거래 합계가 대사(reconciliation)에서 맞는다.
+ * balanceBefore는 첫 성공 반영 직전 잔액, balanceAfter는 마지막 성공 반영 직후 잔액이다.
+ */
 @Entity @Table(name = "settlement_entries",
     uniqueConstraints = @UniqueConstraint(name = "uq_entry_batch_account", columnNames = {"batch_id", "account_id"}))
 public class SettlementEntry {
@@ -15,18 +23,36 @@ public class SettlementEntry {
     @Column(length = 500) private String failureReason;
     protected SettlementEntry() {}
     public SettlementEntry(SettlementBatch batch, Account account) { this.batch = batch; this.account = account; }
+
+    /** 성공한 처리 단위를 누적한다. */
     public void recordSuccess(long netAmount, int count, long before, long after) {
-        this.netAmount = netAmount; this.transactionCount = count;
-        this.balanceBefore = before; this.balanceAfter = after;
+        if (this.transactionCount == 0) this.balanceBefore = before;
+        this.netAmount = Math.addExact(this.netAmount, netAmount);
+        this.transactionCount += count;
+        this.balanceAfter = after;
         this.status = EntryStatus.SUCCESS; this.failureReason = null;
     }
-    public void recordFailure(long netAmount, int count, long balance, String reason) {
-        this.netAmount = netAmount; this.transactionCount = count;
-        this.balanceBefore = balance; this.balanceAfter = balance;
+    /**
+     * 실패한 처리 단위를 기록한다. 반영된 금액이 없으므로 누적 순액/건수는 건드리지 않고,
+     * 아직 한 번도 성공한 적 없으면 잔액 구간을 현재 잔액으로 맞춰 둔다.
+     * 최종 SUCCESS/FAILED 판정은 배치 실행이 끝날 때 BatchClaimer가 확정한다
+     * (같은 실행에서 다른 단위가 성공했다고 실패 사실이 덮이면 안 되기 때문).
+     */
+    public void recordFailure(long currentBalance, String reason) {
+        if (this.transactionCount == 0) {
+            this.balanceBefore = currentBalance; this.balanceAfter = currentBalance;
+        }
         this.status = EntryStatus.FAILED; this.failureReason = reason;
     }
-    /** 대사 검증용: 잔액 변화량이 정산 순액과 같은가 */
-    public boolean balanceDeltaMatches() { return status == EntryStatus.SUCCESS && balanceAfter - balanceBefore == netAmount; }
+    /** 실행 종료 시점의 최종 판정. */
+    public void markFinalStatus(boolean success) {
+        this.status = success ? EntryStatus.SUCCESS : EntryStatus.FAILED;
+        if (success) this.failureReason = null;
+    }
+    /** 대사 검증용: 잔액 변화량이 누적 정산 순액과 같은가 */
+    public boolean balanceDeltaMatches() {
+        return transactionCount == 0 ? netAmount == 0 : balanceAfter - balanceBefore == netAmount;
+    }
     public Long getId() { return id; }
     public SettlementBatch getBatch() { return batch; }
     public Account getAccount() { return account; }
