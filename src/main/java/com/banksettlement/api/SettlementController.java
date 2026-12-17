@@ -28,6 +28,10 @@ public class SettlementController {
     public Dtos.AccountResponse openAccount(@Valid @RequestBody Dtos.OpenAccountRequest req) {
         return Dtos.AccountResponse.from(accountService.open(req.accountNumber(), req.ownerName(), req.openingBalance(), req.actor()));
     }
+    @GetMapping("/accounts")
+    public List<Dtos.AccountResponse> listAccounts() {
+        return accountService.list().stream().map(Dtos.AccountResponse::from).toList();
+    }
     @GetMapping("/accounts/{id}")
     public Dtos.AccountResponse getAccount(@PathVariable Long id) {
         return Dtos.AccountResponse.from(accountService.get(id));
@@ -59,6 +63,12 @@ public class SettlementController {
     @GetMapping("/settlements/{id}/failures")
     public FailureReportService.Report failures(@PathVariable Long id) {
         return failureReportService.failuresOf(id);
+    }
+    /** 가장 최근 정산 배치. 화면의 정산 상태 카드가 쓴다. 배치가 없으면 404. */
+    @GetMapping("/settlements/latest")
+    public Dtos.SettlementResponse latestSettlement() {
+        return response(settlementService.latest()
+                .orElseThrow(() -> new NotFoundException("정산 배치가 아직 없습니다.")));
     }
     @GetMapping("/settlements/{id}")
     public Dtos.SettlementResponse getSettlement(@PathVariable Long id) {

@@ -7,6 +7,7 @@ import java.time.LocalDate;
 import java.util.*;
 public interface SettlementBatchRepository extends JpaRepository<SettlementBatch, Long> {
     Optional<SettlementBatch> findBySettlementKey(String settlementKey);
+    Optional<SettlementBatch> findTopByOrderByIdDesc();
     @Lock(LockModeType.PESSIMISTIC_WRITE) @Query("select b from SettlementBatch b where b.id = :id")
     Optional<SettlementBatch> findByIdForUpdate(@Param("id") Long id);
     long countByStatus(SettlementStatus status);

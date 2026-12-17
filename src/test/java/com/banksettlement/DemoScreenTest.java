@@ -1,0 +1,51 @@
+package com.banksettlement;
+import org.junit.jupiter.api.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.web.servlet.MockMvc;
+import static org.hamcrest.Matchers.containsString;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+/** 화면(정적 리소스)과 화면이 쓰는 조회/데모 시드 API 검증. */
+@SpringBootTest @AutoConfigureMockMvc
+class DemoScreenTest extends SettlementTestSupport {
+    @Autowired MockMvc mockMvc;
+
+    @Test @DisplayName("루트에서 화면 HTML이 서빙된다")
+    void servesScreen() throws Exception {
+        // 루트는 index.html로 포워딩되므로(MockMvc 본문 없음) 정적 파일 자체를 검증한다
+        mockMvc.perform(get("/index.html"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("view-home")))
+                .andExpect(content().string(containsString("/api/transfers")));
+    }
+
+    @Test @DisplayName("데모 시드는 멱등하고 계좌 목록/한도 조회가 동작한다")
+    void demoSeedIdempotent() throws Exception {
+        String first = mockMvc.perform(post("/api/demo/seed"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.myAccountId").isNumber())
+                .andExpect(jsonPath("$.settlementId").isNumber())
+                .andReturn().getResponse().getContentAsString();
+        long myId = new com.fasterxml.jackson.databind.ObjectMapper()
+                .readTree(first).get("myAccountId").asLong();
+
+        mockMvc.perform(post("/api/demo/seed"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.alreadySeeded").value(true))
+                .andExpect(jsonPath("$.myAccountId").value(myId));
+
+        mockMvc.perform(get("/api/accounts"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.accountNumber=='1000-0001-0001')]").exists());
+        mockMvc.perform(get("/api/accounts/" + myId + "/transfer-limit"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dailyLimit").value(10_000_000))
+                .andExpect(jsonPath("$.remainingToday").isNumber());
+        mockMvc.perform(get("/api/settlements/latest"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").isString());
+    }
+}

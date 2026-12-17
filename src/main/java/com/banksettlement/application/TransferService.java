@@ -22,12 +22,32 @@ public class TransferService {
     private final TransactionRepository transactions;
     private final AccountRepository accounts;
     private final TransferRiskFlagRepository riskFlags;
+    private final com.banksettlement.config.TransferProperties properties;
+    private final java.time.Clock clock;
 
     public TransferService(TransferExecutor executor, TransferRepository transfers,
                            TransactionRepository transactions, AccountRepository accounts,
-                           TransferRiskFlagRepository riskFlags) {
+                           TransferRiskFlagRepository riskFlags,
+                           com.banksettlement.config.TransferProperties properties,
+                           java.time.Clock clock) {
         this.executor = executor; this.transfers = transfers; this.transactions = transactions;
         this.accounts = accounts; this.riskFlags = riskFlags;
+        this.properties = properties; this.clock = clock;
+    }
+
+    public record LimitStatus(Long accountId, long perTransactionLimit, long dailyLimit,
+                              long usedToday, long remainingToday, java.time.LocalDate date) {}
+
+    /** 화면의 오늘 한도 표시용. 한도 판정과 같은 기준(달력 날짜, Asia/Seoul)으로 합산한다. */
+    @Transactional(readOnly = true)
+    public LimitStatus limitStatus(Long accountId) {
+        if (!accounts.existsById(accountId))
+            throw new NotFoundException("계좌를 찾을 수 없습니다: " + accountId);
+        java.time.LocalDate today = java.time.LocalDate.ofInstant(clock.instant(), TransferExecutor.ZONE);
+        long daily = properties.limits().daily();
+        long used = transfers.sumAmountByFromAccountAndTransferDate(accountId, today);
+        return new LimitStatus(accountId, properties.limits().perTransaction(), daily,
+                used, Math.max(0, daily - used), today);
     }
 
     public TransferExecutor.Result transfer(String idempotencyKey, Long fromAccountId, Long toAccountId,

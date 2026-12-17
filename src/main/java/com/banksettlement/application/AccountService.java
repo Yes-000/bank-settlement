@@ -18,6 +18,10 @@ public class AccountService {
         return account;
     }
     @Transactional(readOnly = true)
+    public java.util.List<Account> list() {
+        return accounts.findAllByOrderByIdAsc();
+    }
+    @Transactional(readOnly = true)
     public Account get(Long id) {
         return accounts.findById(id).orElseThrow(() -> new NotFoundException("계좌를 찾을 수 없습니다: " + id));
     }

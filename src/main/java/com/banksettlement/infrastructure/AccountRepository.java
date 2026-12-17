@@ -7,6 +7,7 @@ import java.time.LocalDate;
 import java.util.*;
 public interface AccountRepository extends JpaRepository<Account, Long> {
     Optional<Account> findByAccountNumber(String accountNumber);
+    List<Account> findAllByOrderByIdAsc();
     @Lock(LockModeType.PESSIMISTIC_WRITE) @Query("select a from Account a where a.id = :id")
     Optional<Account> findByIdForUpdate(@Param("id") Long id);
     /** 청크 처리용 일괄 잠금. id 오름차순으로 잠가 교착을 피한다. */

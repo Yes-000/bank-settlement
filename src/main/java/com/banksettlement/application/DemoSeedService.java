@@ -1,0 +1,68 @@
+package com.banksettlement.application;
+import com.banksettlement.domain.*;
+import com.banksettlement.infrastructure.*;
+import org.springframework.stereotype.Service;
+import java.time.*;
+import java.util.List;
+
+/**
+ * 화면 데모용 시드. 자동 실행되지 않고 POST /api/demo/seed를 눌렀을 때만 돈다.
+ * 계좌번호/거래 키/정산 키가 고정이라 여러 번 눌러도 같은 상태를 돌려준다(멱등).
+ * 내역은 가짜로 그리지 않는다: 거래를 실제로 수집하고 정산 배치를 실제로 실행해서 만든다.
+ */
+@Service
+public class DemoSeedService {
+    public static final String MY_ACCOUNT_NUMBER = "1000-0001-0001";
+    private static final String ACTOR = "demo-seed";
+
+    private final AccountRepository accounts;
+    private final AccountService accountService;
+    private final TransactionService transactionService;
+    private final SettlementService settlementService;
+    private final Clock clock;
+
+    public DemoSeedService(AccountRepository accounts, AccountService accountService,
+                           TransactionService transactionService, SettlementService settlementService,
+                           Clock clock) {
+        this.accounts = accounts; this.accountService = accountService;
+        this.transactionService = transactionService; this.settlementService = settlementService;
+        this.clock = clock;
+    }
+
+    public record SeedResult(boolean alreadySeeded, Long myAccountId, Long settlementId,
+                             List<Account> accounts) {}
+
+    public SeedResult seed() {
+        boolean already = accounts.findByAccountNumber(MY_ACCOUNT_NUMBER).isPresent();
+        Account mine = openIfAbsent(MY_ACCOUNT_NUMBER, "데모 사용자", 0);
+        openIfAbsent("1000-0002-0002", "김민준", 320_000);
+        openIfAbsent("1000-0003-0003", "이서연", 540_000);
+        openIfAbsent("1000-0004-0004", "박지훈", 128_000);
+
+        LocalDate today = LocalDate.ofInstant(clock.instant(), TransferExecutor.ZONE);
+        // 급여/카드/생활 거래를 수집하고 정산까지 실행해 홈 내역과 정산 카드를 실제 데이터로 채운다.
+        collect("demo-tx-salary", mine, TransactionType.DEPOSIT, 2_270_000, today);
+        collect("demo-tx-card", mine, TransactionType.WITHDRAWAL, 84_500, today);
+        collect("demo-tx-rent", mine, TransactionType.WITHDRAWAL, 650_000, today);
+        collect("demo-tx-market", mine, TransactionType.WITHDRAWAL, 62_300, today);
+        collect("demo-tx-interest", mine, TransactionType.DEPOSIT, 1_240, today);
+        collect("demo-tx-transport", mine, TransactionType.WITHDRAWAL, 55_000, today);
+        collect("demo-tx-coffee", mine, TransactionType.WITHDRAWAL, 18_500, today);
+        collect("demo-tx-refund", mine, TransactionType.DEPOSIT, 32_000, today);
+        collect("demo-tx-phone", mine, TransactionType.WITHDRAWAL, 48_900, today);
+        collect("demo-tx-book", mine, TransactionType.WITHDRAWAL, 27_000, today);
+
+        SettlementBatch batch = settlementService.create("DEMO-" + today, today, ACTOR);
+        settlementService.execute(batch.getId(), ACTOR);
+        return new SeedResult(already, mine.getId(), batch.getId(), accountService.list());
+    }
+
+    private Account openIfAbsent(String number, String owner, long openingBalance) {
+        return accounts.findByAccountNumber(number)
+                .orElseGet(() -> accountService.open(number, owner, openingBalance, ACTOR));
+    }
+
+    private void collect(String key, Account account, TransactionType type, long amount, LocalDate date) {
+        transactionService.collect(key, account.getId(), type, amount, date, ACTOR);
+    }
+}

@@ -43,6 +43,12 @@ public class TransferController {
         return hasHeader ? headerKey : bodyKey;
     }
 
+    /** 오늘 이체 한도 현황. 화면 홈의 한도 표시가 쓴다. */
+    @GetMapping("/accounts/{id}/transfer-limit")
+    public TransferService.LimitStatus transferLimit(@PathVariable Long id) {
+        return transferService.limitStatus(id);
+    }
+
     /** 거래내역 커서 페이지네이션(최신순). cursor는 직전 페이지의 nextCursor를 그대로 넣는다. */
     @GetMapping("/accounts/{id}/transactions")
     public Dtos.HistoryResponse history(@PathVariable Long id,

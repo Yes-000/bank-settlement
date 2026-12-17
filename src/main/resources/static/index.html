@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>내 계좌 · 은행 정산 데모</title>
+<style>
+  :root{
+    --blue:#0064FF; --blue-dark:#0052D6; --blue-soft:#E8F2FF;
+    --ink:#191F28; --gray:#4E5968; --gray-2:#8B95A1; --line:#E5E8EB;
+    --bg:#F2F4F6; --card:#FFFFFF; --red:#F04452; --green:#00A870;
+    --radius:20px;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Malgun Gothic",sans-serif;
+    background:var(--bg); color:var(--ink);
+    font-feature-settings:"tnum";
+  }
+  .stage{min-height:100dvh; display:flex; align-items:stretch; justify-content:center; gap:64px}
+  .intro{display:none}
+  @media (min-width:1024px){
+    .stage{align-items:center; padding:40px 24px}
+    .intro{display:block; max-width:420px}
+    .intro .kicker{color:var(--blue); font-weight:700; font-size:15px; margin:0 0 12px}
+    .intro h1{font-size:40px; line-height:1.25; letter-spacing:-.02em; margin:0 0 16px}
+    .intro p{color:var(--gray); font-size:16px; line-height:1.65; margin:0 0 14px}
+    .intro ul{margin:20px 0 0; padding:0; list-style:none}
+    .intro li{padding:12px 0; border-top:1px solid var(--line); font-size:15px; color:var(--gray)}
+    .intro li b{color:var(--ink)}
+    .phone{border-radius:36px; box-shadow:0 24px 64px rgba(25,31,40,.16), 0 2px 8px rgba(25,31,40,.08);
+      height:min(844px, calc(100dvh - 80px)); overflow:hidden}
+  }
+  .phone{
+    width:100%; max-width:430px; background:#fff; position:relative;
+    display:flex; flex-direction:column; min-height:100dvh;
+  }
+  @media (min-width:1024px){ .phone{min-height:0} }
+  .scroll{flex:1; overflow-y:auto; padding:20px 20px 28px; scrollbar-width:none}
+  .scroll::-webkit-scrollbar{display:none}
+  .view{display:none; animation:fade .18s ease}
+  .view.active{display:block}
+  @keyframes fade{from{opacity:0; transform:translateY(4px)} to{opacity:1; transform:none}}
+
+  .topbar{display:flex; align-items:center; justify-content:space-between; margin-bottom:8px}
+  .brand{font-size:17px; font-weight:800; letter-spacing:-.01em}
+  .brand .dot{color:var(--blue)}
+  .badge{background:var(--blue-soft); color:var(--blue); font-size:12px; font-weight:700;
+    border-radius:999px; padding:4px 10px}
+  .back{background:none;border:0;font-size:22px;line-height:1;padding:6px 8px 6px 0;cursor:pointer;color:var(--ink)}
+  .screen-title{font-size:22px; font-weight:800; letter-spacing:-.02em; margin:4px 0 4px}
+  .screen-sub{color:var(--gray); font-size:14px; margin:0 0 20px; line-height:1.55}
+
+  .account-card{background:linear-gradient(150deg,#0B6BFF 0%,#0052D6 100%); color:#fff;
+    border-radius:24px; padding:24px 22px 20px; margin-top:12px}
+  .account-card .label{font-size:13px; opacity:.85; font-weight:600}
+  .account-card .number{font-size:13px; opacity:.7; margin-top:2px}
+  .balance{font-size:34px; font-weight:800; letter-spacing:-.02em; margin:14px 0 4px}
+  .balance small{font-size:20px; font-weight:700}
+  .limit-line{font-size:13px; opacity:.9; margin-top:10px}
+  .limit-bar{height:6px; border-radius:99px; background:rgba(255,255,255,.28); margin-top:8px; overflow:hidden}
+  .limit-bar i{display:block; height:100%; background:#fff; border-radius:99px; transition:width .4s ease}
+  .cta{width:100%; border:0; border-radius:16px; padding:17px; font-size:16px; font-weight:700;
+    background:var(--blue); color:#fff; cursor:pointer; margin-top:14px}
+  .cta:active{background:var(--blue-dark)}
+  .cta:disabled{background:#C9D4E3; cursor:default}
+  .cta.ghost{background:var(--bg); color:var(--ink)}
+  .cta.ghost:active{background:var(--line)}
+
+  .section-head{display:flex; align-items:center; justify-content:space-between; margin:28px 0 6px}
+  .section-head h2{font-size:17px; font-weight:800; margin:0; letter-spacing:-.01em}
+  .section-head .hint{font-size:12px; color:var(--gray-2)}
+  .tx{display:flex; align-items:center; gap:12px; padding:14px 0; border-bottom:1px solid #F2F4F6}
+  .tx:last-child{border-bottom:0}
+  .tx .icon{width:40px;height:40px;border-radius:14px;background:var(--bg);flex:none;
+    display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:800;color:var(--gray)}
+  .tx .icon.in{background:var(--blue-soft); color:var(--blue)}
+  .tx .main{flex:1; min-width:0}
+  .tx .name{font-size:15px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .tx .meta{font-size:12px; color:var(--gray-2); margin-top:2px}
+  .tx .amount{font-size:15px; font-weight:700; text-align:right}
+  .tx .amount.in{color:var(--blue)}
+  .tx .after{font-size:12px; color:var(--gray-2); text-align:right; margin-top:2px}
+  .more{width:100%; background:none; border:0; padding:14px; font-size:14px; font-weight:600;
+    color:var(--gray); cursor:pointer}
+  .empty{text-align:center; padding:36px 12px; color:var(--gray); font-size:15px; line-height:1.6}
+
+  .card{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:18px}
+  .card + .card{margin-top:12px}
+  .settle-card{margin-top:28px; background:#F8FAFF; border:1px solid #DCE9FF; border-radius:var(--radius); padding:18px}
+  .settle-card h2{font-size:16px; margin:0 0 4px; font-weight:800}
+  .settle-card p{font-size:13px; color:var(--gray); line-height:1.6; margin:0}
+  .status-pill{display:inline-block; font-size:12px; font-weight:700; border-radius:999px; padding:3px 9px;
+    background:#E6F7F0; color:var(--green)}
+  .status-pill.warn{background:#FFF1E5; color:#E8590C}
+  .kv{display:flex; justify-content:space-between; gap:16px; padding:11px 0; border-bottom:1px solid #F2F4F6; font-size:14px}
+  .kv:last-child{border-bottom:0}
+  .kv .k{color:var(--gray)}
+  .kv .v{font-weight:700; text-align:right}
+
+  .recipient{display:flex; align-items:center; gap:12px; width:100%; text-align:left; background:#fff;
+    border:1.5px solid var(--line); border-radius:16px; padding:14px 16px; cursor:pointer; margin-bottom:10px}
+  .recipient.selected{border-color:var(--blue); background:#F8FAFF}
+  .avatar{width:42px;height:42px;border-radius:50%;background:var(--blue-soft);color:var(--blue);
+    display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px;flex:none}
+  .recipient .name{font-size:16px; font-weight:700}
+  .recipient .num{font-size:13px; color:var(--gray-2); margin-top:1px}
+  .recipient .check{margin-left:auto; color:var(--blue); font-weight:800; visibility:hidden}
+  .recipient.selected .check{visibility:visible}
+
+  .amount-wrap{margin:26px 0 6px}
+  .amount-label{font-size:14px; color:var(--gray); font-weight:600; margin-bottom:8px}
+  .amount-input{display:flex; align-items:baseline; gap:4px; border-bottom:2px solid var(--ink); padding-bottom:8px}
+  .amount-input input{border:0; outline:0; font-size:32px; font-weight:800; width:100%; letter-spacing:-.02em;
+    color:var(--ink); background:transparent; padding:0}
+  .amount-input input::placeholder{color:#C9D4E3}
+  .amount-input .won{font-size:20px; font-weight:700}
+  .chips{display:flex; gap:8px; margin-top:14px; flex-wrap:wrap}
+  .chip{border:0; background:var(--bg); color:var(--gray); font-size:13px; font-weight:600;
+    border-radius:999px; padding:9px 14px; cursor:pointer}
+  .chip:active{background:var(--line)}
+  .memo{width:100%; border:0; background:var(--bg); border-radius:14px; padding:15px 16px;
+    font-size:15px; margin-top:20px; outline:none; color:var(--ink)}
+  .memo::placeholder{color:var(--gray-2)}
+  .error{display:none; background:#FFF0F1; color:#D92D20; border-radius:14px; padding:14px 16px;
+    font-size:14px; font-weight:600; line-height:1.55; margin-top:16px}
+  .error.show{display:block}
+  .error .detail{display:block; font-weight:500; font-size:12px; color:#B42318; margin-top:3px}
+
+  .confirm-amount{font-size:30px; font-weight:800; letter-spacing:-.02em; margin:18px 0 22px; line-height:1.35}
+  .confirm-amount .blue{color:var(--blue)}
+  .done-mark{width:64px;height:64px;border-radius:50%;background:var(--blue);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:800;margin:36px auto 18px}
+  .done-title{text-align:center; font-size:22px; font-weight:800; letter-spacing:-.02em; margin:0 0 6px}
+  .done-sub{text-align:center; color:var(--gray); font-size:14px; margin:0 0 24px; line-height:1.6}
+  .proof{display:none; background:#F8FAFF; border:1px solid #DCE9FF; border-radius:var(--radius);
+    padding:18px; margin-top:14px}
+  .proof.show{display:block}
+  .proof h3{margin:0 0 6px; font-size:15px; font-weight:800}
+  .proof p{margin:0; font-size:13px; color:var(--gray); line-height:1.65}
+  .proof .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12px; word-break:break-all}
+
+  .tabbar{display:flex; border-top:1px solid var(--line); background:#fff; padding:8px 12px calc(8px + env(safe-area-inset-bottom))}
+  .tabbar button{flex:1; background:none; border:0; padding:8px 0 4px; font-size:12px; font-weight:600;
+    color:var(--gray-2); cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:3px}
+  .tabbar button .glyph{font-size:19px; line-height:1}
+  .tabbar button.active{color:var(--ink)}
+  .toast{position:absolute; left:50%; bottom:96px; transform:translate(-50%,12px); background:var(--ink);
+    color:#fff; font-size:13px; font-weight:600; border-radius:999px; padding:11px 18px; opacity:0;
+    pointer-events:none; transition:.25s ease; white-space:nowrap; max-width:92%}
+  .toast.show{opacity:1; transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<div class="stage">
+  <aside class="intro">
+    <p class="kicker">은행 정산 프로그램</p>
+    <h1>보내는 건 빠르게,<br>돈은 정확하게.</h1>
+    <p>실시간 이체와 밤 정산 배치를 한 원장으로 연결한 서버예요.
+       화면의 모든 숫자는 실제 API 응답입니다.</p>
+    <ul>
+      <li><b>멱등성</b> · 같은 요청을 다시 보내도 한 번만 빠져나가요</li>
+      <li><b>한도·잔액</b> · 계좌 잠금 아래에서 검증해 동시 이체에도 안전해요</li>
+      <li><b>정산·대사</b> · 실시간 반영분은 배치에서 다시 반영되지 않아요</li>
+      <li><b>역분개</b> · 잘못 정산하면 지우지 않고 반대 분개로 되돌려요</li>
+    </ul>
+  </aside>
+
+  <main class="phone">
+    <div class="scroll" id="scroll">
+
+      <!-- 홈 -->
+      <section class="view active" id="view-home">
+        <div class="topbar">
+          <span class="brand">내 계좌<span class="dot">.</span></span>
+          <span class="badge">데모</span>
+        </div>
+        <div id="home-empty" class="empty" hidden>
+          아직 계좌가 없어요.<br>데모 계좌를 만들면 바로 써볼 수 있어요.
+          <button class="cta" id="seed-btn">데모 계좌 만들기</button>
+        </div>
+        <div id="home-main" hidden>
+          <div class="account-card">
+            <div class="label" id="my-owner">내 계좌</div>
+            <div class="number" id="my-number">-</div>
+            <div class="balance" id="my-balance">- <small>원</small></div>
+            <div class="limit-line" id="limit-line">오늘 보낼 수 있는 금액을 불러오는 중이에요</div>
+            <div class="limit-bar"><i id="limit-fill" style="width:0%"></i></div>
+          </div>
+          <button class="cta" id="go-send">보내기</button>
+
+          <div class="section-head">
+            <h2>최근 거래</h2>
+            <span class="hint">커서 페이지네이션</span>
+          </div>
+          <div id="history"></div>
+          <button class="more" id="history-more" hidden>거래내역 더보기</button>
+
+          <div class="settle-card" id="settle-summary">
+            <h2>정산 상태</h2>
+            <p id="settle-summary-text">불러오는 중이에요.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 송금 -->
+      <section class="view" id="view-send">
+        <button class="back" data-go="home" aria-label="뒤로">‹</button>
+        <h1 class="screen-title">누구에게 보낼까요?</h1>
+        <p class="screen-sub">받는 사람을 고르고 금액을 입력해 주세요.</p>
+        <div id="recipients"></div>
+        <div class="amount-wrap">
+          <div class="amount-label">보낼 금액</div>
+          <div class="amount-input">
+            <input id="amount" inputmode="numeric" placeholder="0" autocomplete="off">
+            <span class="won">원</span>
+          </div>
+          <div class="chips">
+            <button class="chip" data-add="10000">+1만원</button>
+            <button class="chip" data-add="50000">+5만원</button>
+            <button class="chip" data-add="100000">+10만원</button>
+            <button class="chip" id="chip-all">전액</button>
+          </div>
+        </div>
+        <input class="memo" id="memo" maxlength="200" placeholder="받는 분에게 남길 말 (선택)">
+        <div class="error" id="send-error"></div>
+        <button class="cta" id="go-confirm" disabled>다음</button>
+      </section>
+
+      <!-- 확인 -->
+      <section class="view" id="view-confirm">
+        <button class="back" data-go="send" aria-label="뒤로">‹</button>
+        <div class="confirm-amount" id="confirm-text"></div>
+        <div class="card">
+          <div class="kv"><span class="k">받는 사람</span><span class="v" id="confirm-to">-</span></div>
+          <div class="kv"><span class="k">받는 계좌</span><span class="v" id="confirm-number">-</span></div>
+          <div class="kv"><span class="k">보낸 뒤 잔액</span><span class="v" id="confirm-after">-</span></div>
+          <div class="kv"><span class="k">수수료</span><span class="v">없어요</span></div>
+        </div>
+        <div class="error" id="confirm-error"></div>
+        <button class="cta" id="do-send">보내기</button>
+        <button class="cta ghost" data-go="send">금액 바꾸기</button>
+      </section>
+
+      <!-- 완료 -->
+      <section class="view" id="view-done">
+        <div class="done-mark">✓</div>
+        <h1 class="done-title" id="done-title">보냈어요</h1>
+        <p class="done-sub" id="done-sub"></p>
+        <div class="card">
+          <div class="kv"><span class="k">보낸 금액</span><span class="v" id="done-amount">-</span></div>
+          <div class="kv"><span class="k">남은 잔액</span><span class="v" id="done-balance">-</span></div>
+          <div class="kv"><span class="k">영업일</span><span class="v" id="done-date">-</span></div>
+        </div>
+        <button class="cta ghost" id="resend">같은 요청 다시 보내기</button>
+        <div class="proof" id="proof">
+          <h3>두 번 보내도 한 번만 빠져나갔어요</h3>
+          <p id="proof-text"></p>
+        </div>
+        <button class="cta" data-go="home">홈으로</button>
+      </section>
+
+      <!-- 정산 -->
+      <section class="view" id="view-settle">
+        <div class="topbar">
+          <span class="brand">정산<span class="dot">.</span></span>
+          <span class="badge">서버 설계</span>
+        </div>
+        <p class="screen-sub">실시간 이체로 움직인 돈을 밤 배치가 검증해요.
+          실시간 반영분은 정산에서 다시 반영되지 않습니다.</p>
+        <div id="settle-body"><div class="empty">불러오는 중이에요.</div></div>
+        <button class="cta ghost" id="settle-refresh">새로고침</button>
+      </section>
+
+    </div>
+
+    <nav class="tabbar">
+      <button data-tab="home" class="active"><span class="glyph">⌂</span>홈</button>
+      <button data-tab="send"><span class="glyph">↗</span>보내기</button>
+      <button data-tab="settle"><span class="glyph">▦</span>정산</button>
+    </nav>
+    <div class="toast" id="toast"></div>
+  </main>
+</div>
+
+<script>
+"use strict";
+const $ = (s) => document.querySelector(s);
+const won = (n) => Number(n).toLocaleString("ko-KR") + "원";
+const MY_NUMBER = "1000-0001-0001";
+
+const state = {
+  me: null, recipients: [], selected: null, amount: 0,
+  cursor: null, hasMore: false,
+  lastTransfer: null, lastKey: null, lastRequest: null,
+};
+
+async function api(path, options) {
+  const res = await fetch(path, options);
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(body.message || ("요청이 실패했어요. (" + res.status + ")"));
+    err.status = res.status;
+    throw err;
+  }
+  return body;
+}
+const postJson = (path, data, headers) => api(path, {
+  method: "POST",
+  headers: Object.assign({"Content-Type": "application/json"}, headers || {}),
+  body: JSON.stringify(data || {}),
+});
+
+function toast(msg) {
+  const el = $("#toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  setTimeout(() => el.classList.remove("show"), 2400);
+}
+
+function show(view) {
+  document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === "view-" + view));
+  document.querySelectorAll(".tabbar button").forEach(b =>
+    b.classList.toggle("active", b.dataset.tab === view || (view === "confirm" || view === "done") && b.dataset.tab === "send"));
+  $("#scroll").scrollTop = 0;
+  if (view === "home") loadHome();
+  if (view === "settle") loadSettle();
+}
+document.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => show(b.dataset.go)));
+document.querySelectorAll(".tabbar button").forEach(b => b.addEventListener("click", () => {
+  if (b.dataset.tab === "send" && !state.me) { toast("먼저 데모 계좌를 만들어 주세요"); return; }
+  show(b.dataset.tab);
+}));
+
+/* ---------- 홈 ---------- */
+async function loadHome() {
+  const accounts = await api("/api/accounts");
+  state.me = accounts.find(a => a.accountNumber === MY_NUMBER) || null;
+  state.recipients = accounts.filter(a => a.accountNumber !== MY_NUMBER);
+  $("#home-empty").hidden = !!state.me;
+  $("#home-main").hidden = !state.me;
+  if (!state.me) return;
+
+  const [me, limit] = await Promise.all([
+    api("/api/accounts/" + state.me.id),
+    api("/api/accounts/" + state.me.id + "/transfer-limit"),
+  ]);
+  state.me = me;
+  $("#my-owner").textContent = me.ownerName + "님의 계좌";
+  $("#my-number").textContent = me.accountNumber;
+  $("#my-balance").innerHTML = Number(me.balance).toLocaleString("ko-KR") + " <small>원</small>";
+  $("#limit-line").textContent = "오늘 " + won(limit.remainingToday) + " 더 보낼 수 있어요";
+  $("#limit-fill").style.width = Math.min(100, limit.usedToday / limit.dailyLimit * 100) + "%";
+
+  state.cursor = null;
+  $("#history").innerHTML = "";
+  await loadHistory();
+  loadSettleSummary();
+}
+
+const TYPE_LABEL = {
+  DEPOSIT: "입금", WITHDRAWAL: "출금",
+  TRANSFER_IN: "이체 입금", TRANSFER_OUT: "이체 출금",
+};
+function txRow(item) {
+  const incoming = item.signedAmount > 0;
+  const name = item.counterpartyAccountNumber
+    ? TYPE_LABEL[item.type] + " · " + item.counterpartyAccountNumber
+    : TYPE_LABEL[item.type];
+  const channel = item.channel === "REALTIME" ? "실시간" : "정산";
+  const row = document.createElement("div");
+  row.className = "tx";
+  row.innerHTML =
+    '<div class="icon' + (incoming ? " in" : "") + '">' + (incoming ? "↓" : "↑") + "</div>" +
+    '<div class="main"><div class="name"></div><div class="meta"></div></div>' +
+    '<div><div class="amount' + (incoming ? " in" : "") + '"></div><div class="after"></div></div>';
+  row.querySelector(".name").textContent = name;
+  row.querySelector(".meta").textContent = item.businessDate + " · " + channel;
+  row.querySelector(".amount").textContent = (incoming ? "+" : "-") + won(Math.abs(item.signedAmount));
+  row.querySelector(".after").textContent = item.balanceAfter != null ? won(item.balanceAfter) : "";
+  return row;
+}
+
+async function loadHistory() {
+  const q = "?size=5" + (state.cursor ? "&cursor=" + state.cursor : "");
+  const page = await api("/api/accounts/" + state.me.id + "/transactions" + q);
+  const box = $("#history");
+  if (!page.items.length && !state.cursor)
+    box.innerHTML = '<div class="empty">아직 거래가 없어요.</div>';
+  page.items.forEach(item => box.appendChild(txRow(item)));
+  state.cursor = page.nextCursor;
+  state.hasMore = page.hasMore;
+  $("#history-more").hidden = !page.hasMore;
+}
+$("#history-more").addEventListener("click", loadHistory);
+
+async function loadSettleSummary() {
+  const el = $("#settle-summary-text");
+  try {
+    const batch = await api("/api/settlements/latest");
+    const report = await api("/api/settlements/" + batch.id + "/reconciliation");
+    el.innerHTML = "";
+    const pill = document.createElement("span");
+    pill.className = "status-pill" + (report.balanced ? "" : " warn");
+    pill.textContent = report.balanced ? "대사 일치" : "대사 불일치";
+    el.append(pill, document.createTextNode(
+      "  " + batch.businessDate + " 정산 " + batch.settledTransactionCount + "건 · " +
+      statusLabel(batch.status) + " · 실시간 " + report.realtimeTransactionCount + "건은 이중 반영 없이 검증됐어요."));
+  } catch (e) {
+    el.textContent = "아직 정산 배치가 없어요.";
+  }
+}
+function statusLabel(s) {
+  return {READY:"준비됨", RUNNING:"실행 중", COMPLETED:"완료",
+          PARTIALLY_FAILED:"부분 실패", REVERSED:"역분개됨"}[s] || s;
+}
+
+$("#seed-btn").addEventListener("click", async (e) => {
+  e.target.disabled = true;
+  e.target.textContent = "만드는 중이에요";
+  try {
+    await postJson("/api/demo/seed");
+    toast("데모 계좌를 만들었어요");
+    loadHome();
+  } catch (err) {
+    toast(err.message);
+    e.target.disabled = false;
+    e.target.textContent = "데모 계좌 만들기";
+  }
+});
+$("#go-send").addEventListener("click", () => { renderRecipients(); show("send"); });
+
+/* ---------- 송금 ---------- */
+function renderRecipients() {
+  const box = $("#recipients");
+  box.innerHTML = "";
+  state.recipients.forEach(a => {
+    const btn = document.createElement("button");
+    btn.className = "recipient" + (state.selected && state.selected.id === a.id ? " selected" : "");
+    btn.innerHTML = '<span class="avatar"></span><span><span class="name"></span>' +
+      '<div class="num"></div></span><span class="check">✓</span>';
+    btn.querySelector(".avatar").textContent = a.ownerName.slice(0, 1);
+    btn.querySelector(".name").textContent = a.ownerName;
+    btn.querySelector(".num").textContent = a.accountNumber;
+    btn.addEventListener("click", () => { state.selected = a; renderRecipients(); validateSend(); });
+    box.appendChild(btn);
+  });
+}
+
+const amountInput = $("#amount");
+amountInput.addEventListener("input", () => {
+  const digits = amountInput.value.replace(/[^0-9]/g, "").slice(0, 12);
+  state.amount = digits ? parseInt(digits, 10) : 0;
+  amountInput.value = digits ? state.amount.toLocaleString("ko-KR") : "";
+  validateSend();
+});
+document.querySelectorAll("[data-add]").forEach(chip => chip.addEventListener("click", () => {
+  state.amount += parseInt(chip.dataset.add, 10);
+  amountInput.value = state.amount.toLocaleString("ko-KR");
+  validateSend();
+}));
+$("#chip-all").addEventListener("click", () => {
+  state.amount = state.me ? state.me.balance : 0;
+  amountInput.value = state.amount.toLocaleString("ko-KR");
+  validateSend();
+});
+
+function showError(el, err) {
+  let title = "보내지 못했어요";
+  if (/잔액/.test(err.message)) title = "잔액이 부족해요";
+  else if (/한도/.test(err.message)) title = "오늘 한도를 넘었어요";
+  else if (/같은 계좌/.test(err.message)) title = "같은 계좌로는 보낼 수 없어요";
+  el.innerHTML = "";
+  el.append(document.createTextNode(title));
+  const detail = document.createElement("span");
+  detail.className = "detail";
+  detail.textContent = err.message;
+  el.appendChild(detail);
+  el.classList.add("show");
+}
+function hideError(el) { el.classList.remove("show"); el.innerHTML = ""; }
+
+function validateSend() {
+  $("#go-confirm").disabled = !(state.selected && state.amount > 0);
+  hideError($("#send-error"));
+}
+
+$("#go-confirm").addEventListener("click", () => {
+  if (state.me && state.amount > state.me.balance) {
+    showError($("#send-error"), new Error(
+      "잔액이 부족합니다. 잔액 " + won(state.me.balance) + ", 요청 " + won(state.amount)));
+    return;
+  }
+  $("#confirm-text").innerHTML = "";
+  const name = document.createElement("span");
+  name.className = "blue"; name.textContent = state.selected.ownerName + "님";
+  $("#confirm-text").append(name, document.createTextNode("에게"),
+    document.createElement("br"), document.createTextNode(won(state.amount) + "을 보낼까요?"));
+  $("#confirm-to").textContent = state.selected.ownerName;
+  $("#confirm-number").textContent = state.selected.accountNumber;
+  $("#confirm-after").textContent = won(state.me.balance - state.amount);
+  hideError($("#confirm-error"));
+  show("confirm");
+});
+
+$("#do-send").addEventListener("click", async (e) => {
+  e.target.disabled = true;
+  e.target.textContent = "보내는 중이에요";
+  // 멱등성 키는 이 송금 시도 하나에 고정한다. 재전송 시연도 같은 키를 쓴다.
+  state.lastKey = crypto.randomUUID();
+  state.lastRequest = {
+    fromAccountId: state.me.id,
+    toAccountId: state.selected.id,
+    amount: state.amount,
+    actor: "demo-user",
+    memo: $("#memo").value || null,
+  };
+  try {
+    const result = await postJson("/api/transfers", state.lastRequest,
+      {"Idempotency-Key": state.lastKey});
+    state.lastTransfer = result;
+    $("#done-title").textContent = state.selected.ownerName + "님에게 보냈어요";
+    $("#done-sub").textContent = "실시간으로 반영됐어요. 밤 정산에서는 다시 반영되지 않아요.";
+    $("#done-amount").textContent = won(result.amount);
+    $("#done-balance").textContent = won(result.fromBalanceAfter);
+    $("#done-date").textContent = result.businessDate;
+    $("#proof").classList.remove("show");
+    show("done");
+  } catch (err) {
+    showError($("#confirm-error"), err);
+  } finally {
+    e.target.disabled = false;
+    e.target.textContent = "보내기";
+  }
+});
+
+$("#resend").addEventListener("click", async (e) => {
+  e.target.disabled = true;
+  try {
+    const replay = await postJson("/api/transfers", state.lastRequest,
+      {"Idempotency-Key": state.lastKey});
+    const me = await api("/api/accounts/" + state.me.id);
+    $("#proof-text").innerHTML = "";
+    $("#proof-text").append(document.createTextNode(
+      "같은 멱등성 키로 다시 보냈지만 서버가 기존 결과를 돌려줬어요" +
+      (replay.replayed ? " (replayed: true)" : "") +
+      ". 잔액은 " + won(me.balance) + " 그대로예요. "));
+    const mono = document.createElement("span");
+    mono.className = "mono";
+    mono.textContent = "Idempotency-Key: " + state.lastKey;
+    $("#proof-text").appendChild(mono);
+    $("#proof").classList.add("show");
+  } catch (err) {
+    toast(err.message);
+  } finally {
+    e.target.disabled = false;
+  }
+});
+
+/* ---------- 정산 ---------- */
+async function loadSettle() {
+  const body = $("#settle-body");
+  try {
+    const [batch, metrics] = await Promise.all([
+      api("/api/settlements/latest"),
+      api("/api/metrics"),
+    ]);
+    const report = await api("/api/settlements/" + batch.id + "/reconciliation");
+    body.innerHTML = "";
+    const card = document.createElement("div");
+    card.className = "card";
+    const rows = [
+      ["정산 배치", batch.settlementKey],
+      ["영업일", batch.businessDate],
+      ["상태", statusLabel(batch.status)],
+      ["정산된 거래", batch.settledTransactionCount + "건"],
+      ["실패한 계좌", batch.failedAccountCount + "개"],
+      ["대사 결과", report.balanced ? "일치해요" : "불일치가 있어요"],
+      ["실시간 거래", report.realtimeTransactionCount + "건 · 순액 " + won(report.realtimeNetAmount)],
+      ["미정산 거래", metrics.pendingTransactionCount + "건"],
+      ["복구 횟수", metrics.totalRecoveryCount + "회"],
+    ];
+    rows.forEach(([k, v]) => {
+      const row = document.createElement("div");
+      row.className = "kv";
+      const kk = document.createElement("span"); kk.className = "k"; kk.textContent = k;
+      const vv = document.createElement("span"); vv.className = "v"; vv.textContent = v;
+      row.append(kk, vv);
+      card.appendChild(row);
+    });
+    body.appendChild(card);
+    const note = document.createElement("div");
+    note.className = "settle-card";
+    note.innerHTML = "<h2>왜 이렇게 만들었나요?</h2><p></p>";
+    note.querySelector("p").textContent =
+      "실시간 이체는 잔액을 바로 바꾸고 거래를 반영 완료 상태로 남겨요. " +
+      "밤 배치는 미정산 거래만 처리하니 이중 반영이 없고, 대사는 원거래를 다시 합산해 " +
+      "정산 결과와 실시간 쌍의 순액이 0인지 독립적으로 검증합니다.";
+    body.appendChild(note);
+  } catch (e) {
+    body.innerHTML = '<div class="empty">아직 정산 배치가 없어요.<br>홈에서 데모 계좌를 먼저 만들어 주세요.</div>';
+  }
+}
+$("#settle-refresh").addEventListener("click", loadSettle);
+
+loadHome().catch(err => toast(err.message));
+</script>
+</body>
+</html>

@@ -180,6 +180,7 @@ public class SettlementService {
     }
 
     @Transactional(readOnly = true)
+    public java.util.Optional<SettlementBatch> latest() { return batches.findTopByOrderByIdDesc(); }
     public SettlementBatch get(Long id) {
         return batches.findById(id).orElseThrow(() -> new NotFoundException("정산 배치를 찾을 수 없습니다: " + id));
     }
