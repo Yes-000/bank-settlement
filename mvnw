@@ -201,6 +201,12 @@ MAVEN_PROJECTBASEDIR=${MAVEN_BASEDIR:-"$BASE_DIR"}
 export MAVEN_PROJECTBASEDIR
 log "$MAVEN_PROJECTBASEDIR"
 
+# CI 등 wrapper jar가 레포에 없고 시스템 Maven이 있는 환경에서는 다운로드에 의존하지 않는다.
+# (wrapper jar 다운로드 실패 시 테스트 시작 전에 exit 1로 죽는 것을 막는다)
+if [ ! -r "$MAVEN_PROJECTBASEDIR/.mvn/wrapper/maven-wrapper.jar" ] && command -v mvn >/dev/null 2>&1; then
+  exec mvn "$@"
+fi
+
 ##########################################################################################
 # Extension to allow automatically downloading the maven-wrapper.jar from Maven-central
 # This allows using the maven wrapper in projects that prohibit checking in binary data.
