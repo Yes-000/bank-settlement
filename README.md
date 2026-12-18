@@ -1,5 +1,7 @@
 # 은행 정산 프로그램 (Bank Settlement)
 
+[![CI](https://github.com/Yes-000/bank-settlement/actions/workflows/ci.yml/badge.svg)](https://github.com/Yes-000/bank-settlement/actions/workflows/ci.yml)
+
 하루치 거래를 모아 계좌별로 정산하는 배치 프로그램에, 고객이 앱에서 누르는 **실시간 이체 API**를 얹은 포트폴리오 프로젝트입니다.
 기능 개수가 아니라 **"두 번 실행해도, 중간에 실패해도, 돈이 두 번 나가거나 사라지지 않는다"**는 보장이 핵심입니다.
 
