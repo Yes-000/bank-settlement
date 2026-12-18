@@ -61,7 +61,7 @@ jobs:
       # 공유 러너에서는 측정값이 흔들려 CI 게이트로 부적합하다.
       # 정확성 테스트만 매 푸시/PR에서 돌리고, 처리량은 아래 별도 job으로 분리한다.
       - name: 테스트 실행
-        run: ./mvnw -B test -Dtest='!SettlementThroughputTest'
+        run: sh ./mvnw -B test -Dtest='!SettlementThroughputTest'
 
   throughput:
     name: 처리량 측정 (수동/주간, H2)
@@ -83,4 +83,4 @@ jobs:
           cache: maven
 
       - name: 처리량 테스트 실행
-        run: ./mvnw -B test -Dtest='SettlementThroughputTest'
+        run: sh ./mvnw -B test -Dtest='SettlementThroughputTest'
