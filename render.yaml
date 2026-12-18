@@ -1,0 +1,28 @@
+# Render Blueprint: 무료 웹 서비스(Docker) + Neon 무료 Postgres(외부).
+# 실제 은행 거래가 아닌 테스트 전용 데모를 demo 프로필(조회 전용)로 공개한다.
+# 데이터 변경은 ADMIN_TOKEN을 아는 본인만 가능하다.
+services:
+  - type: web
+    name: bank-settlement
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    # demo 프로필에서는 조회 API가 토큰 없이 열리므로 헬스체크로 쓸 수 있다
+    healthCheckPath: /api/health
+    envVars:
+      # 조회 전용 공개 데모. 변경 API는 토큰이 있어도 403, 데모 시드만 토큰+confirm 필요
+      - key: SPRING_PROFILES_ACTIVE
+        value: demo
+      # 아래 값은 Render 대시보드에서 직접 입력한다(sync: false = Blueprint에 값 없음)
+      # Neon 연결 문자열을 JDBC 형식으로 변환해 넣는다:
+      #   jdbc:postgresql://<host>/<db>?sslmode=require
+      - key: SPRING_DATASOURCE_URL
+        sync: false
+      - key: SPRING_DATASOURCE_USERNAME
+        sync: false
+      - key: SPRING_DATASOURCE_PASSWORD
+        sync: false
+      # 본인만 아는 임의의 긴 문자열. 데모 시드 등 변경 작업에만 쓰인다
+      - key: ADMIN_TOKEN
+        sync: false

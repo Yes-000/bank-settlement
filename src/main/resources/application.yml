@@ -127,3 +127,13 @@ spring:
       on-profile: demo
   flyway:
     baseline-on-migrate: false
+  datasource:
+    hikari:
+      # Render 무료(512MB) 환경: 커넥션 풀과 스레드를 줄여 메모리 사용을 낮춘다
+      maximum-pool-size: 5
+      minimum-idle: 1
+server:
+  tomcat:
+    threads:
+      max: 20
+      min-spare: 2

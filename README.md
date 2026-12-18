@@ -162,3 +162,31 @@ curl -X POST localhost:8080/api/transfers -H 'Content-Type: application/json' -H
 7. **알림이 안 가면 돈은** — 아웃박스라 돈이 움직였으면 이벤트도 존재합니다. 워커 고착은 lease 만료 회수로 풀고, 보장은 at-least-once라고 정직하게 말합니다.
 8. **처리량은** — 청크 커밋·일괄 UPDATE로 3,000→6,300건/초까지 올렸지만, 동시성 방어를 강화한 뒤 재측정에서 2,470건/초로 떨어졌습니다. 정확성을 앞에 둔 선택이고, 프로파일링 후 재최적화가 남은 과제입니다.
 9. **아직 안 한 것(정직하게)** — 실제 코어뱅킹 연동, 이자·수수료 상품 규칙, 실제 푸시/SMS 채널, 공휴일 자동 갱신, CI 액션 SHA 고정(오프라인이라 검증 불가, Dependabot으로 전환 예정), 커버리지 측정(JaCoCo). 인증은 관리자 토큰 방식까지 구현했고, 사용자별 계정·권한 체계는 범위 밖입니다.
+
+## 무료 배포 (Render + Neon)
+
+테스트 전용 데모를 무료로 공개하는 구성입니다. 실제 은행 거래와 연결되지 않으며,
+`demo` 프로필로 배포해 **조회는 누구나, 데이터 변경은 관리자 토큰을 아는 본인만**
+가능합니다(변경 API는 토큰이 있어도 403, 데모 시드만 토큰+`confirm=true` 필요).
+
+- 앱: Render 무료 웹 서비스(Docker, 512MB RAM). `Dockerfile`이 JVM 힙을 256MB로 제한합니다.
+- DB: Neon 무료 Postgres(만료 기한 없음). Render 무료 Postgres는 30일 만료라 쓰지 않습니다.
+- 배포 정의: 레포 루트의 `render.yaml`(Blueprint). 환경변수 값은 대시보드에서 입력합니다.
+
+### 배포 순서
+
+1. [Neon](https://neon.com) 가입 → 프로젝트 생성 → 연결 문자열 확인.
+   JDBC 형식으로 바꿉니다: `jdbc:postgresql://<host>/<db>?sslmode=require`
+   (사용자명·비밀번호는 연결 문자열에서 분리해 따로 입력)
+2. [Render](https://render.com) 가입 → New → Blueprint → 이 레포 연결.
+   `render.yaml`을 읽어 무료 웹 서비스를 만듭니다.
+3. Render 대시보드에서 환경변수 입력:
+   `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`,
+   `SPRING_DATASOURCE_PASSWORD`, `ADMIN_TOKEN`(본인만 아는 긴 임의 문자열).
+   `SPRING_PROFILES_ACTIVE=demo`는 `render.yaml`에 이미 들어 있습니다.
+4. 배포 완료 후 공개 주소에서 화면·조회 API 확인. 데모 데이터는 본인이
+   `POST /api/demo/seed`에 토큰 헤더와 `confirm=true`를 붙여 넣습니다.
+
+> 무료 서버라 15분 무접속 시 잠들고, 첫 로딩이 1분쯤 걸릴 수 있어요.
+
+배포 주소: 아직 배포 전입니다. 배포 후 여기에 실제 주소를 추가합니다.
