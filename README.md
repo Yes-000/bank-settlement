@@ -189,4 +189,4 @@ curl -X POST localhost:8080/api/transfers -H 'Content-Type: application/json' -H
 
 > 무료 서버라 15분 무접속 시 잠들고, 첫 로딩이 1분쯤 걸릴 수 있어요.
 
-배포 주소: 아직 배포 전입니다. 배포 후 여기에 실제 주소를 추가합니다.
+배포 주소: https://bank-settlement.onrender.com (무료 서버라 15분 무접속 시 잠들고, 첫 로딩이 1분쯤 걸릴 수 있어요)
