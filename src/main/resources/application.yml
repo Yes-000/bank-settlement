@@ -4,13 +4,13 @@ spring:
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/bank_settlement}
     username: ${DB_USERNAME:settlement}
-    password: ${DB_PASSWORD:settlement}
+    password: ${DB_PASSWORD}
   flyway:
     enabled: true
     locations: classpath:db/migration
-    # 기존 DB(ddl-auto로 만든 스키마)에 처음 붙을 때는 baseline이 필요하다.
-    # 빈 DB에서는 V1부터 그대로 적용된다.
-    baseline-on-migrate: true
+    # 기본은 false. 기존 DB(ddl-auto로 만든 스키마)에 처음 붙을 때만
+    # FLYWAY_BASELINE_ON_MIGRATE=true로 한 번 켠다(상시 켜면 마이그레이션 누락을 가린다).
+    baseline-on-migrate: ${FLYWAY_BASELINE_ON_MIGRATE:false}
   jpa:
     hibernate:
       # 스키마는 Flyway 마이그레이션이 만들고, JPA는 엔티티와 맞는지 검증만 한다
@@ -25,6 +25,21 @@ spring:
         order_updates: true
 server:
   port: ${PORT:8080}
+  error:
+    include-message: never
+    include-stacktrace: never
+  tomcat:
+    # 폼 본문 상한. JSON 본문은 AdminAuthFilter가 app.security.max-body-bytes로 제한한다.
+    max-http-form-post-size: 64KB
+    max-http-request-header-size: 16KB
+
+# 인증(ECC 감사 C3). 토큰은 환경변수 ADMIN_TOKEN으로만 주입한다(기본값 없음).
+# 미설정이면 /api/** 가 503으로 닫히고(fail-closed), demo 프로필에서는 조회만 열린다.
+app:
+  security:
+    admin-token: ${ADMIN_TOKEN:}
+    rate-limit-per-minute: ${RATE_LIMIT_PER_MINUTE:300}
+    max-body-bytes: 65536
 
 settlement:
   recovery:
@@ -102,3 +117,13 @@ transfer:
     max-attempts: 5
     scheduler-enabled: ${TRANSFER_OUTBOX_SCHEDULER_ENABLED:true}
     scheduler-delay: 10s
+
+---
+# 공개 데모 프로필: 조회만 토큰 없이 허용하고 변경은 403(데모 시드만 토큰+confirm 필요).
+# 실제 은행 거래가 아닌 테스트 전용 데이터만 올려야 한다.
+spring:
+  config:
+    activate:
+      on-profile: demo
+  flyway:
+    baseline-on-migrate: false

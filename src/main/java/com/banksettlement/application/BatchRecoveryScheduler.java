@@ -30,7 +30,7 @@ public class BatchRecoveryScheduler {
         this.clock = clock; this.properties = properties;
     }
 
-    @Scheduled(fixedDelayString = "${settlement.recovery.scheduler-delay:60s}",
+    @Scheduled(scheduler = "recoveryScheduler", fixedDelayString = "${settlement.recovery.scheduler-delay:60s}",
             initialDelayString = "${settlement.recovery.scheduler-delay:60s}")
     public void scheduledScan() {
         if (!properties.recovery().schedulerEnabled()) return;

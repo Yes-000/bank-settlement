@@ -1,12 +1,15 @@
 package com.banksettlement.application;
 import com.banksettlement.domain.*;
 import com.banksettlement.infrastructure.*;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.lang.management.ManagementFactory;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -62,5 +65,13 @@ public class OpsService {
                 entries.countByStatus(EntryStatus.FAILED),
                 batches.sumRecoveryCount(),
                 auditLogs.count());
+    }
+
+    /** 감사 로그 최신순 페이지 조회. 컨트롤러가 리포지토리를 직접 부르지 않게 서비스로 내렸다. */
+    @Transactional(readOnly = true)
+    public List<AuditLog> auditLogs(int page, int size) {
+        int pageSize = Math.min(Math.max(size, 1), 100);
+        return auditLogs.findAll(PageRequest.of(Math.max(page, 0), pageSize,
+                Sort.by(Sort.Direction.DESC, "id"))).getContent();
     }
 }

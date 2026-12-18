@@ -8,8 +8,12 @@ import org.springframework.test.web.servlet.MockMvc;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-/** 운영자용 실패 목록 API와 헬스체크/메트릭 검증. */
-@SpringBootTest @AutoConfigureMockMvc
+/**
+ * 운영자용 실패 목록 API와 헬스체크/메트릭 검증.
+ * API는 관리자 토큰이 필요하므로(ECC 감사 C3 수정) 모든 호출에 테스트 토큰을 붙인다.
+ */
+@SpringBootTest(properties = "app.security.admin-token=test-admin-token")
+@AutoConfigureMockMvc
 class OpsAndFailureApiTest extends SettlementTestSupport {
     @Autowired MockMvc mockMvc;
 
@@ -23,7 +27,8 @@ class OpsAndFailureApiTest extends SettlementTestSupport {
         settlementService.execute(batch.getId(), "tester");
         settlementService.execute(batch.getId(), "tester"); // 재처리도 실패해 이력이 쌓인다
 
-        mockMvc.perform(get("/api/settlements/{id}/failures", batch.getId()))
+        mockMvc.perform(get("/api/settlements/{id}/failures", batch.getId())
+                        .header("X-Admin-Token", "test-admin-token"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("PARTIALLY_FAILED"))
                 .andExpect(jsonPath("$.failedAccountCount").value(1))
@@ -33,7 +38,8 @@ class OpsAndFailureApiTest extends SettlementTestSupport {
                 .andExpect(jsonPath("$.failures[0].pendingTransactionCount").value(1))
                 .andExpect(jsonPath("$.executionHistory[0].action").value("SETTLEMENT_CREATED"));
 
-        mockMvc.perform(get("/api/settlements/{id}/failures", 999_999_999L))
+        mockMvc.perform(get("/api/settlements/{id}/failures", 999_999_999L)
+                        .header("X-Admin-Token", "test-admin-token"))
                 .andExpect(status().isNotFound());
     }
 
@@ -44,11 +50,11 @@ class OpsAndFailureApiTest extends SettlementTestSupport {
         SettlementBatch batch = settlementService.create("OPS" + suffix, DAY, "tester");
         settlementService.execute(batch.getId(), "tester");
 
-        mockMvc.perform(get("/api/health"))
+        mockMvc.perform(get("/api/health").header("X-Admin-Token", "test-admin-token"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("UP"))
                 .andExpect(jsonPath("$.databaseReachable").value(true));
-        mockMvc.perform(get("/api/metrics"))
+        mockMvc.perform(get("/api/metrics").header("X-Admin-Token", "test-admin-token"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.accountCount").value(1))
                 .andExpect(jsonPath("$.settledTransactionCount").value(1))
@@ -57,7 +63,7 @@ class OpsAndFailureApiTest extends SettlementTestSupport {
                 .andExpect(jsonPath("$.failedEntryCount").value(0));
     }
 
-    @Test @DisplayName("복구 API는 살아 있는 실행을 거부한다")
+    @Test @DisplayName("완료된 배치 복구 API는 멱등하게 기존 결과를 돌려준다")
     void recoverApiRejectsAliveBatch() throws Exception {
         Account account = open(100_000);
         collect("dep", account, TransactionType.DEPOSIT, 10_000);
@@ -65,6 +71,7 @@ class OpsAndFailureApiTest extends SettlementTestSupport {
         settlementService.execute(batch.getId(), "tester");
         // 완료된 배치 복구는 멱등하게 기존 결과를 돌려준다
         mockMvc.perform(post("/api/settlements/{id}/recover", batch.getId())
+                        .header("X-Admin-Token", "test-admin-token")
                         .contentType("application/json").content("{\"actor\":\"operator\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("COMPLETED"))

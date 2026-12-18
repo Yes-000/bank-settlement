@@ -20,6 +20,10 @@ import java.util.Optional;
  * 선점(SENDING 전이)에 성공한 워커만 보내므로 중복 발송은 없고,
  * "보낸 직후 SENT 기록 전에 죽는" 경우에만 재발송될 수 있다(at-least-once).
  * 그 경우에도 payload의 eventId로 수신 쪽이 중복을 걸러낼 수 있다.
+ *
+ * 선점에는 lease(claimed_at + claim_token)가 붙는다(ECC 감사 중요1).
+ * 선점 뒤 죽은 워커가 남긴 SENDING은 lease 만료 뒤 다른 워커가 회수해 재발송하고,
+ * 완료/실패 기록은 토큰이 일치할 때만 반영된다.
  */
 @Service
 public class OutboxRelayService {
@@ -39,7 +43,10 @@ public class OutboxRelayService {
 
     public record RelayResult(int claimed, int sent, int failed) {}
 
-    /** PENDING 이벤트를 최대 limit건 발송한다. 수동 호출(API)과 스케줄러가 같은 경로를 쓴다. */
+    /**
+     * 발송 후보(PENDING + lease 만료된 SENDING)를 최대 limit건 발송한다.
+     * 수동 호출(API)과 스케줄러가 같은 경로를 쓴다.
+     */
     public RelayResult relayPending(int limit) {
         int claimed = 0, sent = 0, failed = 0;
         for (Long eventId : claimer.pendingIds(Math.min(Math.max(limit, 1), 500))) {
@@ -47,22 +54,33 @@ public class OutboxRelayService {
             if (maybeEvent.isEmpty()) continue; // 다른 워커가 먼저 집어감
             claimed++;
             OutboxEvent event = maybeEvent.get();
+            String claimToken = event.getClaimToken();
             try {
                 sender.send(event);
-                claimer.markSent(eventId, clock.instant());
-                sent++;
+                if (claimer.markSent(eventId, claimToken, clock.instant())) {
+                    sent++;
+                } else {
+                    // 발송이 lease보다 오래 걸려 다른 워커가 회수한 경우.
+                    // 상태는 새 소유자가 기록하므로 여기서 덮어쓰지 않는다(중복 발송은 eventId로 제거).
+                    log.warn("알림 발송 완료 기록 생략(선점 lease 만료) eventId={}", eventId);
+                }
             } catch (RuntimeException e) {
-                claimer.recordFailure(eventId, String.valueOf(e.getMessage()),
-                        properties.outbox().maxAttempts());
-                failed++;
+                boolean recorded = claimer.recordFailure(eventId, claimToken,
+                        String.valueOf(e.getMessage()), properties.outbox().maxAttempts());
+                if (recorded) {
+                    failed++;
+                } else {
+                    log.warn("알림 발송 실패 기록 생략(선점 lease 만료) eventId={}", eventId);
+                }
+                // 예외 메시지에 payload(계좌·금액)가 섞일 수 있어 로그에는 종류만 남긴다.
                 log.warn("알림 발송 실패 eventId={} 시도={} 사유={}",
-                        eventId, event.getAttemptCount() + 1, e.getMessage());
+                        eventId, event.getAttemptCount() + 1, e.getClass().getSimpleName());
             }
         }
         return new RelayResult(claimed, sent, failed);
     }
 
-    @Scheduled(fixedDelayString = "${transfer.outbox.scheduler-delay:10s}")
+    @Scheduled(scheduler = "outboxScheduler", fixedDelayString = "${transfer.outbox.scheduler-delay:10s}")
     public void relayScheduled() {
         if (!properties.outbox().schedulerEnabled()) return;
         relayPending(100);

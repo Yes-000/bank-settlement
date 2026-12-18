@@ -2,6 +2,8 @@ package com.banksettlement.application;
 import com.banksettlement.config.TransferProperties;
 import com.banksettlement.domain.*;
 import com.banksettlement.infrastructure.*;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.*;
@@ -30,15 +32,17 @@ public class TransferExecutor {
     private final TransactionRepository transactions; private final OutboxEventRepository outboxEvents;
     private final TransferRiskFlagRepository riskFlags; private final AuditLogRepository auditLogs;
     private final BusinessCalendar calendar; private final TransferProperties properties;
-    private final Clock clock;
+    private final Clock clock; private final ObjectMapper objectMapper;
 
     public TransferExecutor(AccountRepository accounts, TransferRepository transfers,
                             TransactionRepository transactions, OutboxEventRepository outboxEvents,
                             TransferRiskFlagRepository riskFlags, AuditLogRepository auditLogs,
-                            BusinessCalendar calendar, TransferProperties properties, Clock clock) {
+                            BusinessCalendar calendar, TransferProperties properties, Clock clock,
+                            ObjectMapper objectMapper) {
         this.accounts = accounts; this.transfers = transfers; this.transactions = transactions;
         this.outboxEvents = outboxEvents; this.riskFlags = riskFlags; this.auditLogs = auditLogs;
         this.calendar = calendar; this.properties = properties; this.clock = clock;
+        this.objectMapper = objectMapper;
     }
 
     public record Result(Transfer transfer, boolean replayed, List<RiskRule> flaggedRules) {}
@@ -111,7 +115,8 @@ public class TransferExecutor {
                     "1회 이체 한도를 초과했습니다. 한도 " + perTransaction + "원, 요청 " + amount + "원");
         long daily = properties.limits().daily();
         long usedToday = transfers.sumAmountByFromAccountAndTransferDate(from.getId(), today);
-        if (usedToday + amount > daily)
+        // usedToday + amount 오버플로를 피하려고 뺄셈 형태로 비교한다.
+        if (usedToday >= daily || amount > daily - usedToday)
             throw new TransferLimitExceededException(
                     "1일 이체 한도를 초과했습니다. 한도 " + daily + "원, 오늘 사용 " + usedToday
                             + "원, 남은 한도 " + Math.max(0, daily - usedToday) + "원, 요청 " + amount + "원");
@@ -139,15 +144,25 @@ public class TransferExecutor {
         return flagged;
     }
 
-    /** 수신 쪽이 중복 발송을 걸러낼 수 있게 eventId(이체 id 기반)를 payload에 넣는다. */
+    /**
+     * 수신 쪽이 중복 발송을 걸러낼 수 있게 eventId(이체 id 기반)를 payload에 넣는다.
+     * 문자열 연결 대신 Jackson으로 직렬화해, 계좌번호에 따옴표 같은 문자가 있어도
+     * payload JSON이 깨지지 않는다(ECC 감사 중요7).
+     */
     private String payload(Transfer transfer, Account from, Account to) {
-        return "{\"eventId\":\"transfer-completed-" + transfer.getId() + "\""
-                + ",\"type\":\"TRANSFER_COMPLETED\""
-                + ",\"transferId\":" + transfer.getId()
-                + ",\"fromAccountNumber\":\"" + from.getAccountNumber() + "\""
-                + ",\"toAccountNumber\":\"" + to.getAccountNumber() + "\""
-                + ",\"amount\":" + transfer.getAmount()
-                + ",\"fromBalanceAfter\":" + transfer.getFromBalanceAfter()
-                + ",\"toBalanceAfter\":" + transfer.getToBalanceAfter() + "}";
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("eventId", "transfer-completed-" + transfer.getId());
+        body.put("type", "TRANSFER_COMPLETED");
+        body.put("transferId", transfer.getId());
+        body.put("fromAccountNumber", from.getAccountNumber());
+        body.put("toAccountNumber", to.getAccountNumber());
+        body.put("amount", transfer.getAmount());
+        body.put("fromBalanceAfter", transfer.getFromBalanceAfter());
+        body.put("toBalanceAfter", transfer.getToBalanceAfter());
+        try {
+            return objectMapper.writeValueAsString(body);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("알림 payload를 만들 수 없습니다.", e);
+        }
     }
 }

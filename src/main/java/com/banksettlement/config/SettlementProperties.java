@@ -7,6 +7,10 @@ import java.util.List;
 /**
  * 정산 운영 설정. 공휴일 같은 매년 바뀌는 데이터와 튜닝 값은 코드가 아니라
  * application.yml에서 관리한다.
+ *
+ * 검증 정책(ECC 감사 사소 지적): 값이 아예 없으면 기본값을 쓰지만,
+ * 명시적으로 잘못된 값(0 이하 등)은 조용히 기본값으로 되돌리지 않고 기동을 실패시킨다.
+ * 운영자가 의도한 설정이 무시된 채 도는 것이 더 위험하기 때문이다.
  */
 @ConfigurationProperties("settlement")
 public record SettlementProperties(Recovery recovery, Execution execution, Calendar calendar) {
@@ -14,6 +18,20 @@ public record SettlementProperties(Recovery recovery, Execution execution, Calen
         if (recovery == null) recovery = new Recovery(null, null, null);
         if (execution == null) execution = new Execution(null, null, null, null);
         if (calendar == null) calendar = new Calendar(null);
+    }
+
+    static Duration positive(Duration value, Duration fallback, String name) {
+        if (value == null) return fallback;
+        if (value.isZero() || value.isNegative())
+            throw new IllegalArgumentException(name + "는 양수여야 합니다: " + value);
+        return value;
+    }
+
+    static int inRange(Integer value, int fallback, int min, int max, String name) {
+        if (value == null) return fallback;
+        if (value < min || value > max)
+            throw new IllegalArgumentException(name + "는 " + min + "~" + max + " 범위여야 합니다: " + value);
+        return value;
     }
 
     /**
@@ -24,9 +42,11 @@ public record SettlementProperties(Recovery recovery, Execution execution, Calen
      */
     public record Recovery(Duration heartbeatTimeout, Boolean schedulerEnabled, Duration schedulerDelay) {
         public Recovery {
-            if (heartbeatTimeout == null) heartbeatTimeout = Duration.ofMinutes(5);
+            heartbeatTimeout = positive(heartbeatTimeout, Duration.ofMinutes(5),
+                    "settlement.recovery.heartbeat-timeout");
             if (schedulerEnabled == null) schedulerEnabled = true;
-            if (schedulerDelay == null) schedulerDelay = Duration.ofSeconds(60);
+            schedulerDelay = positive(schedulerDelay, Duration.ofSeconds(60),
+                    "settlement.recovery.scheduler-delay");
         }
     }
 
@@ -39,10 +59,11 @@ public record SettlementProperties(Recovery recovery, Execution execution, Calen
      */
     public record Execution(Integer parallelism, Integer chunkSize, Integer pageSize, Duration heartbeatInterval) {
         public Execution {
-            if (parallelism == null || parallelism < 1) parallelism = 4;
-            if (chunkSize == null || chunkSize < 1) chunkSize = 100;
-            if (pageSize == null || pageSize < 1) pageSize = 5_000;
-            if (heartbeatInterval == null) heartbeatInterval = Duration.ofSeconds(10);
+            parallelism = inRange(parallelism, 4, 1, 64, "settlement.execution.parallelism");
+            chunkSize = inRange(chunkSize, 100, 1, 10_000, "settlement.execution.chunk-size");
+            pageSize = inRange(pageSize, 5_000, 1, 50_000, "settlement.execution.page-size");
+            heartbeatInterval = positive(heartbeatInterval, Duration.ofSeconds(10),
+                    "settlement.execution.heartbeat-interval");
         }
     }
 
@@ -50,6 +71,9 @@ public record SettlementProperties(Recovery recovery, Execution execution, Calen
     public record Calendar(List<LocalDate> holidays) {
         public Calendar {
             if (holidays == null) holidays = List.of();
+            if (holidays.stream().anyMatch(h -> h == null))
+                throw new IllegalArgumentException("settlement.calendar.holidays에 빈 날짜가 있습니다.");
+            holidays = List.copyOf(holidays);
         }
     }
 }

@@ -1,10 +1,13 @@
 package com.banksettlement.application;
+import com.banksettlement.config.TransferProperties;
 import com.banksettlement.domain.*;
 import com.banksettlement.infrastructure.*;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.time.Clock;
+import java.time.LocalDate;
 import java.util.List;
 
 /**
@@ -17,33 +20,35 @@ import java.util.List;
  */
 @Service
 public class TransferService {
+    /** 이체 1건 금액 상한(100억원). 상품 한도(1회/1일)와 별개의 입력 sanity 상한이다. */
+    public static final long MAX_AMOUNT = 10_000_000_000L;
+
     private final TransferExecutor executor;
     private final TransferRepository transfers;
     private final TransactionRepository transactions;
     private final AccountRepository accounts;
     private final TransferRiskFlagRepository riskFlags;
-    private final com.banksettlement.config.TransferProperties properties;
-    private final java.time.Clock clock;
+    private final TransferProperties properties;
+    private final Clock clock;
 
     public TransferService(TransferExecutor executor, TransferRepository transfers,
                            TransactionRepository transactions, AccountRepository accounts,
                            TransferRiskFlagRepository riskFlags,
-                           com.banksettlement.config.TransferProperties properties,
-                           java.time.Clock clock) {
+                           TransferProperties properties, Clock clock) {
         this.executor = executor; this.transfers = transfers; this.transactions = transactions;
         this.accounts = accounts; this.riskFlags = riskFlags;
         this.properties = properties; this.clock = clock;
     }
 
     public record LimitStatus(Long accountId, long perTransactionLimit, long dailyLimit,
-                              long usedToday, long remainingToday, java.time.LocalDate date) {}
+                              long usedToday, long remainingToday, LocalDate date) {}
 
     /** 화면의 오늘 한도 표시용. 한도 판정과 같은 기준(달력 날짜, Asia/Seoul)으로 합산한다. */
     @Transactional(readOnly = true)
     public LimitStatus limitStatus(Long accountId) {
         if (!accounts.existsById(accountId))
             throw new NotFoundException("계좌를 찾을 수 없습니다: " + accountId);
-        java.time.LocalDate today = java.time.LocalDate.ofInstant(clock.instant(), TransferExecutor.ZONE);
+        LocalDate today = LocalDate.ofInstant(clock.instant(), TransferExecutor.ZONE);
         long daily = properties.limits().daily();
         long used = transfers.sumAmountByFromAccountAndTransferDate(accountId, today);
         return new LimitStatus(accountId, properties.limits().perTransaction(), daily,
@@ -62,11 +67,15 @@ public class TransferService {
             throw new IllegalArgumentException("같은 계좌로는 이체할 수 없습니다.");
         if (amount <= 0)
             throw new IllegalArgumentException("이체 금액은 1원 이상이어야 합니다.");
+        if (amount > MAX_AMOUNT)
+            throw new IllegalArgumentException("이체 금액이 허용 범위를 벗어났습니다.");
+        if (memo != null && memo.length() > 200)
+            throw new IllegalArgumentException("메모가 너무 깁니다.");
         try {
             return executor.execute(idempotencyKey, fromAccountId, toAccountId, amount, actor, memo);
         } catch (DataIntegrityViolationException e) {
             // 동시 요청이 먼저 커밋한 경우. 기존 이체가 있으면 그 결과로 판정하고,
-            // 없으면 진짜 무결성 오류이므로 그대로 던진다.
+            // 없으면 진짜 무결성 오류이므로 그대로 던진다(전역 핸들러가 409로 응답).
             Transfer existing = transfers.findByIdempotencyKey(idempotencyKey).orElseThrow(() -> e);
             if (!existing.matches(fromAccountId, toAccountId, amount))
                 throw new IdempotencyConflictException(idempotencyKey);

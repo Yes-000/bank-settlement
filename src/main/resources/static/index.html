@@ -170,6 +170,15 @@
   .tabbar button svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
   .tabbar button.active{color:var(--ink)}
   .tabbar button.active svg{stroke:var(--blue)}
+  .authbar{display:flex;gap:8px;align-items:center;background:var(--surface-3);border:1px solid var(--line);
+    border-radius:14px;padding:10px 12px;margin-bottom:14px}
+  .authbar label{font-size:12px;font-weight:700;color:var(--gray);white-space:nowrap}
+  .authbar input{flex:1;min-width:0;border:0;background:transparent;outline:none;color:var(--ink);font-size:14px}
+  .authbar button{border:0;background:var(--surface-2);color:var(--ink);font-size:13px;font-weight:700;
+    border-radius:10px;padding:8px 12px;cursor:pointer;white-space:nowrap}
+  .readonly-banner{display:none;background:var(--warn-bg);color:var(--warn);border-radius:14px;
+    padding:12px 14px;font-size:13px;font-weight:700;line-height:1.55;margin-bottom:14px}
+  .readonly-banner.show{display:block}
   .toast{position:absolute;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translate(-50%,12px);
     background:var(--ink);color:var(--surface);font-size:13px;font-weight:650;border-radius:999px;padding:11px 18px;opacity:0;
     pointer-events:none;transition:.25s ease;white-space:nowrap;max-width:92%;z-index:5}
@@ -198,7 +207,18 @@
       <section class="view active" id="view-home">
         <div class="topbar">
           <span class="brand">내 계좌<span class="dot">.</span></span>
-          <span class="badge">데모</span>
+          <span class="badge" id="mode-badge">데모</span>
+        </div>
+        <div class="readonly-banner" id="readonly-banner">
+          읽기 전용 데모예요. 조회만 가능하고 이체·계좌 개설 같은 변경은 서버가 막아요.
+          본인만 관리자 토큰을 넣으면 변경할 수 있어요.
+        </div>
+        <div class="authbar">
+          <label for="admin-token">관리자 토큰</label>
+          <input id="admin-token" type="password" autocomplete="off"
+                 placeholder="본인만 입력 (변경 API용)">
+          <button id="token-save" type="button">저장</button>
+          <button id="token-clear" type="button">지우기</button>
         </div>
         <div id="home-empty" class="empty" hidden>
           아직 계좌가 없어요.<br>데모 계좌를 만들면 바로 써볼 수 있어요.
@@ -334,10 +354,38 @@ const state = {
   lastTransfer: null, lastKey: null, lastRequest: null,
 };
 
+const TOKEN_KEY = "bank-admin-token";
+const adminToken = () => sessionStorage.getItem(TOKEN_KEY) || "";
+function reflectAuthMode() {
+  const hasToken = !!adminToken();
+  $("#readonly-banner").classList.toggle("show", !hasToken);
+  $("#mode-badge").textContent = hasToken ? "관리자" : "읽기 전용 데모";
+  $("#admin-token").value = hasToken ? "••••••••" : "";
+}
+$("#token-save").addEventListener("click", () => {
+  const value = $("#admin-token").value.trim();
+  if (!value || value === "••••••••") { toast("토큰을 입력해 주세요"); return; }
+  sessionStorage.setItem(TOKEN_KEY, value);
+  reflectAuthMode();
+  toast("관리자 토큰을 저장했어요");
+  reflectAuthMode();
+loadHome().catch(err => toast(err.message));
+});
+$("#token-clear").addEventListener("click", () => {
+  sessionStorage.removeItem(TOKEN_KEY);
+  reflectAuthMode();
+  toast("토큰을 지웠어요. 읽기 전용으로 돌아갑니다");
+});
+
 async function api(path, options) {
-  const res = await fetch(path, options);
+  const opts = Object.assign({}, options || {});
+  const headers = Object.assign({}, opts.headers || {});
+  if (adminToken()) headers["X-Admin-Token"] = adminToken();
+  opts.headers = headers;
+  const res = await fetch(path, opts);
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
+    if (res.status === 401 || res.status === 403) reflectAuthMode();
     const err = new Error(body.message || ("요청이 실패했어요. (" + res.status + ")"));
     err.status = res.status;
     throw err;
@@ -480,7 +528,7 @@ $("#seed-btn").addEventListener("click", async (e) => {
   e.target.disabled = true;
   e.target.textContent = "만드는 중이에요";
   try {
-    await postJson("/api/demo/seed");
+    await postJson("/api/demo/seed?confirm=true");
     toast("데모 계좌를 만들었어요");
     loadHome();
   } catch (err) {
@@ -575,7 +623,7 @@ $("#do-send").addEventListener("click", async (e) => {
     fromAccountId: state.me.id,
     toAccountId: state.selected.id,
     amount: state.amount,
-    actor: "demo-user",
+    actor: "admin", // 서버는 본문 actor를 무시하고 인증 주체를 기록한다
     memo: $("#memo").value || null,
   };
   try {
@@ -666,6 +714,7 @@ async function loadSettle() {
 }
 $("#settle-refresh").addEventListener("click", loadSettle);
 
+reflectAuthMode();
 loadHome().catch(err => toast(err.message));
 </script>
 </body>

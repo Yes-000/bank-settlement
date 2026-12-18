@@ -5,7 +5,8 @@ import java.time.*;
     uniqueConstraints = @UniqueConstraint(name = "uq_transaction_key", columnNames = "transaction_key"),
     indexes = {@Index(name = "idx_tx_date_status", columnList = "business_date,status"),
                @Index(name = "idx_tx_transfer", columnList = "transfer_id"),
-               @Index(name = "idx_tx_account_history", columnList = "account_id,id")})
+               @Index(name = "idx_tx_account_history", columnList = "account_id,id"),
+               @Index(name = "idx_tx_settlement_batch", columnList = "settlement_batch_id")})
 public class Transaction {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) private Long id;
     /** 수집 멱등성 키. 같은 거래가 두 번 들어와도 한 건만 적재된다. */
@@ -20,7 +21,8 @@ public class Transaction {
     /**
      * 이체 쌍을 묶는 키. TRANSFER_OUT과 TRANSFER_IN이 같은 transferId를 가지면
      * 정산 시 둘 다 반영되거나 둘 다 보류된다(이체 원자성).
-     * transferId가 없는 거래(입출금, 또는 하위호환용 단독 이체 거래)는 계좌 단위로 정산된다.
+     * transferId 없는 이체 거래(TRANSFER_IN/OUT)는 상대 쌍을 확인할 수 없어
+     * 정산 단계에서 한쪽만 반영하지 않고 보류한다(실패 사유를 entry에 기록).
      */
     @Column(name = "transfer_id", length = 80) private String transferId;
     @Enumerated(EnumType.STRING) @Column(nullable = false, length = 20) private TransactionStatus status = TransactionStatus.PENDING;
@@ -65,6 +67,11 @@ public class Transaction {
     }
     public long signedAmount() { return type.signedAmount(amount); }
     public boolean isTransferLeg() { return transferId != null; }
+    public boolean isTransferType() {
+        return type == TransactionType.TRANSFER_IN || type == TransactionType.TRANSFER_OUT;
+    }
+    /** 이체 유형인데 쌍을 묶을 transferId가 없는 거래. 단독으로 정산하면 돈이 생기거나 사라진다. */
+    public boolean isOrphanTransferLeg() { return isTransferType() && transferId == null; }
     public void markSettled(SettlementBatch batch) {
         if (status == TransactionStatus.SETTLED) throw new IllegalStateException("이미 정산된 거래입니다: " + transactionKey);
         this.status = TransactionStatus.SETTLED; this.settlementBatch = batch;

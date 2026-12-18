@@ -1,6 +1,8 @@
 package com.banksettlement.application;
 import com.banksettlement.domain.*;
 import com.banksettlement.infrastructure.*;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.stereotype.Service;
 import java.time.*;
 import java.util.List;
@@ -9,6 +11,9 @@ import java.util.List;
  * 화면 데모용 시드. 자동 실행되지 않고 POST /api/demo/seed를 눌렀을 때만 돈다.
  * 계좌번호/거래 키/정산 키가 고정이라 여러 번 눌러도 같은 상태를 돌려준다(멱등).
  * 내역은 가짜로 그리지 않는다: 거래를 실제로 수집하고 정산 배치를 실제로 실행해서 만든다.
+ *
+ * 보안(ECC 감사 C3): demo 프로필에서만, 관리자 토큰(AdminAuthFilter 확인) + confirm=true 일 때만 실행한다.
+ * 시드는 그날 정산을 실행해 그날 PENDING 전체가 정산될 수 있으므로 명시 확인 없이는 거부한다.
  */
 @Service
 public class DemoSeedService {
@@ -20,19 +25,25 @@ public class DemoSeedService {
     private final TransactionService transactionService;
     private final SettlementService settlementService;
     private final Clock clock;
+    private final Environment environment;
 
     public DemoSeedService(AccountRepository accounts, AccountService accountService,
                            TransactionService transactionService, SettlementService settlementService,
-                           Clock clock) {
+                           Clock clock, Environment environment) {
         this.accounts = accounts; this.accountService = accountService;
         this.transactionService = transactionService; this.settlementService = settlementService;
-        this.clock = clock;
+        this.clock = clock; this.environment = environment;
     }
 
     public record SeedResult(boolean alreadySeeded, Long myAccountId, Long settlementId,
                              List<Account> accounts) {}
 
-    public SeedResult seed() {
+    public SeedResult seed(boolean confirm) {
+        if (!environment.acceptsProfiles(Profiles.of("demo")))
+            throw new IllegalStateException("데모 시드는 demo 프로필에서만 실행할 수 있습니다.");
+        if (!confirm)
+            throw new IllegalArgumentException("데모 시드는 그날 정산까지 실행합니다. "
+                    + "의도한 실행이면 confirm=true를 붙여 다시 호출하세요.");
         boolean already = accounts.findByAccountNumber(MY_ACCOUNT_NUMBER).isPresent();
         Account mine = openIfAbsent(MY_ACCOUNT_NUMBER, "데모 사용자", 0);
         openIfAbsent("1000-0002-0002", "김민준", 320_000);
@@ -54,7 +65,9 @@ public class DemoSeedService {
 
         SettlementBatch batch = settlementService.create("DEMO-" + today, today, ACTOR);
         settlementService.execute(batch.getId(), ACTOR);
-        return new SeedResult(already, mine.getId(), batch.getId(), accountService.list());
+        var all = accountService.list(0, 100);
+        return new SeedResult(already, mine.getId(), batch.getId(),
+                all.subList(0, Math.min(100, all.size())));
     }
 
     private Account openIfAbsent(String number, String owner, long openingBalance) {

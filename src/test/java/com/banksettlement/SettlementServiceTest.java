@@ -106,8 +106,8 @@ class SettlementServiceTest {
     @Test @DisplayName("대사: 정상 정산은 balanced, entry가 오염되면 불일치를 잡아낸다")
     void reconciliationDetectsMismatch() {
         Account account = open(100_000);
-        collect("rec-dep", account, TransactionType.TRANSFER_IN, 40_000);
-        collect("rec-out", account, TransactionType.TRANSFER_OUT, 15_000);
+        collect("rec-dep", account, TransactionType.DEPOSIT, 40_000);
+        collect("rec-out", account, TransactionType.WITHDRAWAL, 15_000);
         SettlementBatch batch = settlementService.create("REC" + suffix, DAY, "tester");
         settlementService.execute(batch.getId(), "tester");
 

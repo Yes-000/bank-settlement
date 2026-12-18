@@ -1,0 +1,19 @@
+# 의존성/액션 취약점·버전 업데이트를 주 1회 PR로 제안받는다.
+# actions 태그를 SHA로 고정하는 작업도 이 PR들을 통해 검증하며 진행한다.
+version: 2
+updates:
+  - package-ecosystem: maven
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3

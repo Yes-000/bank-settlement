@@ -23,7 +23,8 @@ class SettlementConcurrencyTest extends SettlementTestSupport {
         for (int i = 0; i < threads; i++) {
             futures.add(pool.submit(() -> {
                 ready.countDown();
-                start.await();
+                if (!start.await(10, TimeUnit.SECONDS))
+                    return new IllegalStateException("시작 게이트 타임아웃");
                 try {
                     return (Object) task.call();
                 } catch (Exception e) {
@@ -31,7 +32,8 @@ class SettlementConcurrencyTest extends SettlementTestSupport {
                 }
             }));
         }
-        ready.await();
+        // (아래 게이트 해제는 타임아웃을 둬 테스트가 영원히 매달리지 않게 한다)
+        assertThat(ready.await(10, TimeUnit.SECONDS)).isTrue();
         start.countDown();
         List<Object> results = new ArrayList<>();
         for (Future<Object> f : futures) results.add(f.get(60, TimeUnit.SECONDS));
@@ -79,5 +81,56 @@ class SettlementConcurrencyTest extends SettlementTestSupport {
                 && b.getStatus() == SettlementStatus.REVERSED);
         assertThat(balanceOf(account)).isEqualTo(100_000); // 두 번 원복되면 50,000이 된다
         assertThat(reversalRepo.countByBatchId(batch.getId())).isEqualTo(1);
+    }
+
+    @Test @DisplayName("키만 다른 두 배치가 같은 영업일을 동시 정산해도 이체 쌍과 단독 거래는 한 번만 반영된다")
+    void concurrentBatchesApplyTransferOnce() throws Exception {
+        Account sender = open(100_000);
+        Account receiver = open(0);
+        collect("recv-dep", receiver, TransactionType.DEPOSIT, 10_000);
+        collectTransfer("out", sender, TransactionType.TRANSFER_OUT, 30_000, "tr-concurrent");
+        collectTransfer("in", receiver, TransactionType.TRANSFER_IN, 30_000, "tr-concurrent");
+        SettlementBatch batchA = settlementService.create("CONCURRENT-A" + suffix, DAY, "tester");
+        SettlementBatch batchB = settlementService.create("CONCURRENT-B" + suffix, DAY, "tester");
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch start = new CountDownLatch(1);
+        Callable<Object> executeA = () -> {
+            ready.countDown();
+            if (!start.await(10, TimeUnit.SECONDS)) return new IllegalStateException("시작 게이트 타임아웃");
+            try { return settlementService.execute(batchA.getId(), "tester"); }
+            catch (Exception e) { return e; }
+        };
+        Callable<Object> executeB = () -> {
+            ready.countDown();
+            if (!start.await(10, TimeUnit.SECONDS)) return new IllegalStateException("시작 게이트 타임아웃");
+            try { return settlementService.execute(batchB.getId(), "tester"); }
+            catch (Exception e) { return e; }
+        };
+        Future<Object> futureA = pool.submit(executeA);
+        Future<Object> futureB = pool.submit(executeB);
+        assertThat(ready.await(10, TimeUnit.SECONDS)).isTrue();
+        start.countDown();
+        Object resultA = futureA.get(60, TimeUnit.SECONDS);
+        Object resultB = futureB.get(60, TimeUnit.SECONDS);
+        pool.shutdownNow();
+
+        assertThat(resultA).isInstanceOf(SettlementBatch.class);
+        assertThat(resultB).isInstanceOf(SettlementBatch.class);
+        assertThat(settlementService.get(batchA.getId()).getStatus()).isEqualTo(SettlementStatus.COMPLETED);
+        assertThat(settlementService.get(batchB.getId()).getStatus()).isEqualTo(SettlementStatus.COMPLETED);
+        // 두 번 반영되면 sender 40,000 / receiver 80,000이 된다
+        assertThat(balanceOf(sender)).isEqualTo(70_000);
+        assertThat(balanceOf(receiver)).isEqualTo(40_000);
+        assertThat(statusOf("out")).isEqualTo(TransactionStatus.SETTLED);
+        assertThat(statusOf("in")).isEqualTo(TransactionStatus.SETTLED);
+        long entryNetTotal = settlementService.entriesOf(batchA.getId()).stream()
+                .mapToLong(SettlementEntry::getNetAmount).sum()
+                + settlementService.entriesOf(batchB.getId()).stream()
+                .mapToLong(SettlementEntry::getNetAmount).sum();
+        assertThat(entryNetTotal).isEqualTo(10_000); // 입금 10,000 + 이체 쌍 순액 0
+        assertThat(reconciliationService.reconcile(batchA.getId()).balanced()).isTrue();
+        assertThat(reconciliationService.reconcile(batchB.getId()).balanced()).isTrue();
     }
 }

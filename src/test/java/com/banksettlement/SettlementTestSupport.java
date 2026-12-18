@@ -26,6 +26,7 @@ abstract class SettlementTestSupport {
 
     static final LocalDate DAY = LocalDate.of(2026, 12, 17);
     private static final AtomicInteger SEQUENCE = new AtomicInteger();
+    private static final AtomicInteger ACCOUNT_SEQUENCE = new AtomicInteger();
     String suffix;
 
     @BeforeEach void setUp() {
@@ -36,7 +37,9 @@ abstract class SettlementTestSupport {
     }
 
     Account open(long balance) {
-        return accountService.open("220-333" + suffix + "-" + System.nanoTime() % 100000, "홍길동", balance, "tester");
+        // nanoTime 모듈러는 충돌할 수 있어 전역 시퀀스로 계좌번호를 유일하게 만든다.
+        return accountService.open("220-333" + suffix + "-" + ACCOUNT_SEQUENCE.incrementAndGet(),
+                "홍길동", balance, "tester");
     }
     void collect(String key, Account account, TransactionType type, long amount) {
         transactionService.collect(key + suffix, account.getId(), type, amount, DAY, "tester");

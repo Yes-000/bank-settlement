@@ -33,3 +33,8 @@ transfer:
   outbox:
     # 테스트에서는 스케줄러가 끼어들지 않게 끄고, 발송은 직접 호출해 검증한다
     scheduler-enabled: false
+
+app:
+  security:
+    # 테스트 전용 토큰 (운영은 환경변수 ADMIN_TOKEN, 기본값 없음)
+    admin-token: test-admin-token

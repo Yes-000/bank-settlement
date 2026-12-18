@@ -4,3 +4,10 @@ target/
 *.iml
 .vscode/
 .DS_Store
+# 비밀값/로컬 환경
+.env
+.env.*
+!.env.example
+# 잘못 만든 stray 디렉터리(홈 경로 오타로 생긴 ~/ 등) 재발 방지
+~/
+**/~/

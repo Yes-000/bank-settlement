@@ -6,13 +6,16 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 /** 실시간 이체 API 검증: 멱등성 키 헤더, 재전송 200, 오류 상태 코드, 내역/플래그/아웃박스 조회. */
 @SpringBootTest @AutoConfigureMockMvc
 class TransferApiTest extends SettlementTestSupport {
-    @Autowired MockMvc mockMvc;
+    @Autowired WebApplicationContext wac; MockMvc mockMvc;
+    @BeforeEach void auth() { mockMvc = MockMvcBuilders.webAppContextSetup(wac).defaultRequest(get("/").header("X-Admin-Token", "test-admin-token")).build(); }
     @Autowired ObjectMapper objectMapper;
 
     private long openAccount(String number, long balance) throws Exception {

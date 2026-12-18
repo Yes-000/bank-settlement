@@ -36,21 +36,29 @@ public class FailureReportService {
                          List<FailureItem> failures, List<ExecutionEvent> executionHistory) {}
 
     @Transactional(readOnly = true)
-    public Report failuresOf(Long batchId) {
+    public Report failuresOf(Long batchId) { return failuresOf(batchId, 100); }
+
+    /** 실패 목록/실행 이력은 limit(기본 100, 최대 500)까지만 돌려준다. 무제한 조회 방지. */
+    @Transactional(readOnly = true)
+    public Report failuresOf(Long batchId, int limit) {
+        int cap = Math.min(Math.max(limit, 1), 500);
         SettlementBatch batch = batches.findById(batchId)
                 .orElseThrow(() -> new NotFoundException("정산 배치를 찾을 수 없습니다: " + batchId));
         List<SettlementEntry> failed = entries.findByBatchIdAndStatus(batchId, EntryStatus.FAILED);
         Map<Long, Long> pendingByAccount = Map.of();
         if (!failed.isEmpty()) {
-            List<Long> accountIds = failed.stream().map(e -> e.getAccount().getId()).toList();
-            pendingByAccount = transactions
-                    .countPendingByAccount(batch.getBusinessDate(), TransactionStatus.PENDING, accountIds)
-                    .stream().collect(Collectors.toMap(
-                            TransactionRepository.PendingCountView::getAccountId,
-                            TransactionRepository.PendingCountView::getPendingCount));
+            List<Long> accountIds = failed.stream().map(e -> e.getAccount().getId()).distinct().toList();
+            // IN 목록이 바인드 파라미터 한계를 넘지 않게 1000건 단위로 나눠 조회한다.
+            Map<Long, Long> counts = new java.util.HashMap<>();
+            for (int from = 0; from < accountIds.size(); from += 1000) {
+                var chunk = accountIds.subList(from, Math.min(from + 1000, accountIds.size()));
+                transactions.countPendingByAccount(batch.getBusinessDate(), TransactionStatus.PENDING, chunk)
+                        .forEach(v -> counts.put(v.getAccountId(), v.getPendingCount()));
+            }
+            pendingByAccount = counts;
         }
         Map<Long, Long> pending = pendingByAccount;
-        List<FailureItem> failures = failed.stream().map(entry -> new FailureItem(
+        List<FailureItem> failures = failed.stream().limit(cap).map(entry -> new FailureItem(
                 entry.getAccount().getId(), entry.getAccount().getAccountNumber(),
                 entry.getFailureReason(), entry.getFailureCount(), entry.getLastFailedAt(),
                 pending.getOrDefault(entry.getAccount().getId(), 0L),
@@ -58,8 +66,8 @@ public class FailureReportService {
         List<ExecutionEvent> history = auditLogs
                 .findByTargetTypeAndTargetIdOrderByIdAsc("SETTLEMENT", batch.getSettlementKey()).stream()
                 .map(a -> new ExecutionEvent(a.getActor(), a.getAction(), a.getDetail(), a.getCreatedAt()))
-                .toList();
+                .limit(cap).toList();
         return new Report(batch.getId(), batch.getSettlementKey(), batch.getStatus(),
-                failures.size(), batch.getRecoveryCount(), failures, history);
+                failed.size(), batch.getRecoveryCount(), failures, history);
     }
 }

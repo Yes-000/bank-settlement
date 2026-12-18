@@ -9,10 +9,20 @@ public class AuditLog {
     @Column(name = "target_type", nullable = false, length = 50) private String targetType;
     @Column(name = "target_id", nullable = false, length = 80) private String targetId;
     @Column(length = 1000) private String detail;
-    @Column(nullable = false) private Instant createdAt = Instant.now();
+    @Column(nullable = false) private Instant createdAt;
     protected AuditLog() {}
+    /** 시각은 호출 쪽이 주입받은 Clock으로 만든다(테스트에서 고정 가능하게). */
+    public AuditLog(String actor, String action, String targetType, String targetId, String detail,
+                    Instant createdAt) {
+        this.actor = actor; this.action = action; this.targetType = targetType; this.targetId = targetId;
+        this.detail = detail; this.createdAt = createdAt;
+    }
+    /**
+     * 하위호환용. 새 호출부는 Clock을 주입받아 위 생성자를 쓴다.
+     * 기존 호출부(AccountService/TransactionService/TransferExecutor)가 옮겨가면 제거한다.
+     */
     public AuditLog(String actor, String action, String targetType, String targetId, String detail) {
-        this.actor = actor; this.action = action; this.targetType = targetType; this.targetId = targetId; this.detail = detail;
+        this(actor, action, targetType, targetId, detail, Instant.now());
     }
     public Long getId() { return id; }
     public String getActor() { return actor; }
