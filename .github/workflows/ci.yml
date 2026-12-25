@@ -48,7 +48,7 @@ jobs:
       ADMIN_TOKEN: test-admin-token
     steps:
       # TODO: 태그 대신 커밋 SHA로 고정(Dependabot github-actions PR로 검증하며 전환)
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: JDK 21 셋업
         uses: actions/setup-java@v4
@@ -73,7 +73,7 @@ jobs:
     env:
       ADMIN_TOKEN: test-admin-token
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: JDK 21 셋업
         uses: actions/setup-java@v4
