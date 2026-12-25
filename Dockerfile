@@ -2,7 +2,7 @@
 # 테스트 전용 프로젝트이며 실제 은행 거래와 연결되지 않는다.
 
 # ---- 빌드 스테이지: Maven 포함 이미지라 wrapper jar 다운로드가 필요 없다 ----
-FROM maven:3.9-eclipse-temurin-21 AS build
+FROM maven:3.10.2-eclipse-temurin-27 AS build
 WORKDIR /build
 
 # 의존성 레이어를 먼저 캐시해 소스 변경 시 재다운로드를 줄인다
